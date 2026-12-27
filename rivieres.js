@@ -94,13 +94,13 @@ function montrees(zoom) {
   });
   return (paliers[z] = vues);
 }
-/* quelques villes pour se repérer, espacées partout pareil ; les barrages, petits et pâles, seulement de tout près : ils expliquent pourquoi il passe moins d'eau en aval */
+/* quelques villes pour se repérer, espacées partout pareil ; les barrages, petits et pâles, seulement de près ou sur la rivière choisie : ils expliquent pourquoi il passe moins d'eau en aval */
 let reperes = null; const villes = new Map(), barrages = new Map(), semis = {};
 const Barrage = L.CircleMarker.extend({      // un crochet en travers de la rivière, ouvert vers l'amont ; zone de clic réduite, pour ne pas gêner celui de la rivière
   _updatePath() {
     const l = this, r = l._renderer, p = l._point, k = l._radius, t = l.options.sens * Math.PI / 180, x = Math.cos(t), y = Math.sin(t); if (!r._drawing || l._empty()) return; const c = r._ctx;
-    c.save(); c.lineCap = "round"; c.lineJoin = "round"; c.beginPath(); c.moveTo(p.x - y * k - x * k * .7, p.y + x * k - y * k * .7); c.lineTo(p.x - y * k, p.y + x * k); c.lineTo(p.x + y * k, p.y - x * k); c.lineTo(p.x + y * k - x * k * .7, p.y - x * k - y * k * .7);
-    c.strokeStyle = l.options.fond; c.lineWidth = 4; c.stroke(); c.strokeStyle = l.options.color; c.lineWidth = 1.8; c.stroke(); c.restore();
+    c.save(); c.globalAlpha = 1; c.lineCap = "round"; c.lineJoin = "round"; c.beginPath(); c.moveTo(p.x - y * k - x * k * .7, p.y + x * k - y * k * .7); c.lineTo(p.x - y * k, p.y + x * k); c.lineTo(p.x + y * k, p.y - x * k); c.lineTo(p.x + y * k - x * k * .7, p.y - x * k - y * k * .7);
+    c.strokeStyle = l.options.fond; c.lineWidth = 3.2; c.stroke(); c.globalAlpha = .85; c.strokeStyle = l.options.color; c.lineWidth = 1.4; c.stroke(); c.restore();
   },
   _containsPoint(p) { return p.distanceTo(this._point) <= this._radius + 1; }
 });
@@ -114,7 +114,11 @@ function noms(zoom) {      // les villes d'un zoom, les mêmes où que soit la c
 }
 function placer() {
   if (!reperes) return; const z = carte.getZoom(), vue = carte.getBounds().pad(.15), dedans = (b) => vue.contains([b[2], b[1]]), z0 = carte.getMinZoom() + .25;
-  const haut = z < 10 ? 1e9 : z < 10.5 ? 20 : z < 11 ? 10 : 0, k = 6.5 + Math.max(0, z - 10), B = new Set(reperes.barrages.filter((b) => b[3] >= haut && dedans(b)));
+  const haut = z < 9.5 ? 1e9 : z < 10 ? 20 : z < 10.5 ? 10 : 0, k = Math.min(6.5, 4 + Math.max(0, z - 7) * .8) + Math.max(0, z - 10), pris = [];
+  const B = new Set(reperes.barrages.filter((b) => {      // sur la rivière choisie : ceux de 5 m et plus à tous les zooms, du plus haut au plus bas, sans les entasser
+    if (!dedans(b)) return false; if (b[3] >= haut) return true; if (!choix.r || b[7] !== choix.r || b[3] < 5) return false;
+    const p = carte.latLngToContainerPoint([b[2], b[1]]); if (pris.some((q) => q.distanceTo(p) < 20)) return false; pris.push(p); return true;
+  }));
   barrages.forEach((m, b) => { if (!B.has(b)) { m.remove(); barrages.delete(b); } }); let neuf = false;
   B.forEach((b) => {
     let m = barrages.get(b); if (m) return void m.setRadius(k); neuf = true;
@@ -163,7 +167,7 @@ function peindre() {
 }
 function legende() {
   const n = (c) => S.filter((s) => s.classe === c).length, d = date(Date.parse(D.jour + "T12:00Z"), { day: "numeric", month: "long" });
-  $("legende").innerHTML = `<p>Zoomez pour voir plus de stations et, de tout près, les barrages <svg class="mur" viewBox="0 0 22 12" width="22" height="12" aria-hidden="true"><path class="eau" d="M1 6h20"/><path d="M8.500 1.200H13v9.600H8.500"/></svg>. Couleur des stations : débit d'aujourd'hui comparé à d'habitude autour du ${d}, depuis ${D.annees[0]}</p>` + [0, 1, 2, 3, 4, -2, -1].filter((c) => n(c)).map((c) => `<button type="button" data-c="${c}" aria-pressed="false"><i class="${ROND(c)}" style="--c:${COULEUR(c)}"></i>${c === -1 ? "sans relevé récent" : c < 0 ? "pas de comparaison" : CLASSES[c]} <span>${n(c)}</span></button>`).join("");
+  $("legende").innerHTML = `<p>Zoomez pour voir plus de stations, puis les barrages <svg class="mur" viewBox="0 0 22 12" width="22" height="12" aria-hidden="true"><path class="eau" d="M1 6h20"/><path d="M8.500 1.200H13v9.600H8.500"/></svg> ; une rivière choisie montre les siens. Couleur des stations : débit d'aujourd'hui comparé à d'habitude autour du ${d}, depuis ${D.annees[0]}</p>` + [0, 1, 2, 3, 4, -2, -1].filter((c) => n(c)).map((c) => `<button type="button" data-c="${c}" aria-pressed="false"><i class="${ROND(c)}" style="--c:${COULEUR(c)}"></i>${c === -1 ? "sans relevé récent" : c < 0 ? "pas de comparaison" : CLASSES[c]} <span>${n(c)}</span></button>`).join("");
   $("legende").querySelectorAll("button").forEach((b) => { b.onclick = () => { const c = +b.dataset.c; filtre = filtre === c ? null : c; $("legende").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", filtre === +x.dataset.c)); peindre(); }; });
 }
 
@@ -194,7 +198,7 @@ async function suivre(debut) {
   if (filtre != null && r) { filtre = null; $("legende").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", "false")); }
   await bassin(r, s); if (choix.r !== (r ? r.code : null) || choix.s !== (s ? s.code : null)) return;      // un autre clic est arrivé pendant le chargement
   if (r && (!s || debut === true || avant !== choix.r || !carte.getBounds().contains(etendue(r, s)))) cadrer(r, s, debut !== true);      // d'une station à l'autre, la carte ne bouge que si le bassin dépasse
-  $("france").hidden = !choix.r && carte.getZoom() <= carte.getMinZoom() + .35; peindre();
+  $("france").hidden = !choix.r && carte.getZoom() <= carte.getMinZoom() + .35; peindre(); placer();
   if (s) await pageStation(s, r); else if (r) pageRiviere(r); else pageFrance();
   if (debut !== true) { const t = $("panneau").querySelector("h2"); if (t) t.focus({ preventScroll: true }); if (matchMedia("(max-width: 940px)").matches && r) $("panneau").scrollIntoView({ behavior: "smooth", block: "start" }); }
 }
@@ -240,10 +244,17 @@ const SOUCI = {
 const souci = (s) => (s.souci && SOUCI[s.souci[0]] ? SOUCI[s.souci[0]](s.souci.slice(1), s) : [null, null]);
 const note = (s, ouvert) => (NOTES[s.code] ? `<details class="pourquoi"${ouvert ? " open" : ""}><summary>${html(NOTES[s.code][1])}</summary><p>${html(NOTES[s.code][2](s))}</p></details>` : "");
 const baisses = (r) => { const L = r.s.slice(1).map((i, k) => [S[r.s[k]], S[i]]); Object.keys(CAUSES).forEach((k) => { const [u, v] = k.split(">").map((c) => S.find((s) => s.code === c)); if (u && v && u.riviere === r.code && !L.some(([a, b]) => a === u && b === v)) L.push([u, v]); }); return L.filter(([u, v]) => pourquoi(u, v)); };      // de l'amont vers l'aval : les stations où il passe moins d'eau que plus haut
+/* le barrage entre les deux stations, nommé dans la phrase */
+const leMur = (n) => {
+  if (!n) return "un barrage"; const p = n[0].toLowerCase() + n.slice(1), a = (r) => r.test(n);
+  if (a(/^barrages /i)) return "les " + p; if (a(/^(barrage|seuil|déversoir)\b/i)) return "le " + p; if (a(/^(usine|écluse)\b/i)) return "l'" + p; if (a(/^(prise|centrale|microcentrale|digue|chute)\b/i)) return "la " + p;
+  return a(/^(lac|plan d'eau|moulin)\b/i) ? "le barrage du " + p : a(/^retenue\b/i) ? "le barrage de la " + p : a(/^étang\b/i) ? "le barrage de l'" + p : `le barrage « ${n} »`;
+};
+const mur = ([n, nom, h, q]) => { const t = `${leMur(nom)} (${taille([0, 0, 0, h, q])})`; return n > 1 ? `Entre les deux, il y a ${n} barrages de 5 m ou plus, qui peuvent retenir l'eau ou la détourner. Le plus haut : ${t}.` : `Entre les deux, il y a ${t}, qui peut retenir l'eau ou la détourner.`; };
 function pourquoi(u, v, ouvert) {
   if (!u || !v || NOTES[u.code] || NOTES[v.code] || u.classe === -1 || v.classe === -1 || !(v.q < .95 * u.q)) return "";
-  const cause = CAUSES[u.code + ">" + v.code], l = R[v.riviere].s, n = l[l.indexOf(v.i) - 1] === u.i ? v.sous : null, souvent = n == null ? "" : ` Depuis ${D.annees[0]}, sur les jours mesurés aux deux stations, cela arrive ${n < 1 ? "moins d'un jour" : pluriel(n, "jour")} sur 100.`, h = Math.abs(Date.parse(u.t) - Date.parse(v.t)) / HEURE;
-  const texte = cause ? cause + souvent : n >= 20 ? `C'est courant ici.${souvent} En général, une partie de l'eau est prise entre les deux (centrale électrique, canal, arrosage), retenue par un barrage ou perdue dans le sol.` : `Une hausse met des heures, parfois des jours, à descendre la rivière : elle est peut-être passée en amont sans être encore arrivée en aval. Un barrage ou un canal peut aussi retenir de l'eau entre les deux.${souvent}`;
+  const cause = CAUSES[u.code + ">" + v.code], l = R[v.riviere].s, voisines = l[l.indexOf(v.i) - 1] === u.i, n = voisines ? v.sous : null, b = voisines && v.murs ? mur(v.murs) : "", souvent = n == null ? "" : ` Depuis ${D.annees[0]}, sur les jours mesurés aux deux stations, cela arrive ${n < 1 ? "moins d'un jour" : pluriel(n, "jour")} sur 100.`, h = Math.abs(Date.parse(u.t) - Date.parse(v.t)) / HEURE;
+  const texte = cause ? cause + souvent : n >= 20 ? `C'est courant ici.${souvent} ${b || "En général, une partie de l'eau est prise entre les deux (centrale électrique, canal, arrosage), retenue par un barrage ou perdue dans le sol."}` : `Une hausse met des heures, parfois des jours, à descendre la rivière : elle est peut-être passée en amont sans être encore arrivée en aval. ${b || "Un barrage ou un canal peut aussi retenir de l'eau entre les deux."}${souvent}`;
   return `<details class="pourquoi"${ouvert ? " open" : ""}><summary>Pourquoi moins d'eau ${html(lieu(v))} qu'${html(lieu(u))} ?</summary><p>${html(v.ou)} est plus en aval, mais il y passe ${debit(v.q)} m³/s, contre ${debit(u.q)} ${html(lieu(u))}. ${texte}${h > 2 ? " Les deux mesures n'ont pas été faites à la même heure." : ""}</p></details>`;
 }
 function pageRiviere(r) {
