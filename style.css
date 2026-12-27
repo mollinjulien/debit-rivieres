@@ -62,6 +62,8 @@ h1 { margin: 0; font-size: clamp(30px, 4.6vw, 54px); line-height: 1.05; letter-s
 .legende button { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 10px; border: 1px solid transparent; border-radius: 999px; background: none; font-size: 13px; }
 .legende button:hover { background: var(--wash); } .legende button[aria-pressed="true"] { border-color: var(--ink); background: var(--wash); font-weight: 700; }
 .legende span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.echeances { display: flex; gap: 3px; padding: 8px 10px; border-bottom: 1px solid var(--border); background: var(--surface); } .echeances:not([hidden]) ~ .bouton-carte { top: 75px; }
+.echeances button { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 4px 0; border: 1px solid transparent; border-radius: 12px; background: var(--wash); font-size: 15px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; } .echeances button:first-child { flex-grow: 1.35; } .echeances small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 400; } .echeances button:hover { border-color: var(--border); } .echeances button[aria-pressed="true"] { background: var(--ink); color: var(--page); } .echeances button[aria-pressed="true"] small { color: inherit; }
 .rond { flex: none; display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
 .rond.vide { background: none; border: 2px solid var(--muted); } .rond.vieux { border-style: dotted; }
 
@@ -108,6 +110,8 @@ h3 { margin: 26px 0 10px; font-size: 16px; letter-spacing: -.01em; }
 .souci { margin: 14px 0 0; padding: 10px 14px; border-left: 3px solid var(--c1); border-radius: 4px 12px 12px 4px; background: var(--wash); color: var(--ink-2); font-size: 13.5px; }
 .note { margin: 8px 0 0; color: var(--muted); font-size: 12.5px; }
 .jours { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; } .jours div { padding: 10px 4px; border-radius: 12px; background: var(--wash); text-align: center; } .jours small { display: block; color: var(--muted); font-size: 12px; } .jours b { display: block; margin: 2px 0; font-size: 16px; font-variant-numeric: tabular-nums; }
+.jours .rond { width: 10px; height: 10px; } .pic { margin: 12px 0 0; }
+.semaine td, .semaine th { padding: 7px 6px; white-space: nowrap; } .semaine .rond { width: 8px; height: 8px; margin-right: 5px; border-width: 1.5px; } .semaine td:first-child, .semaine th:first-child { position: sticky; left: 0; max-width: 140px; padding-left: 0; background: var(--surface); white-space: normal; } .semaine .lien { min-height: 0; line-height: 1.25; }
 .cadre-table { overflow: auto; max-height: 340px; } table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; } th, td { padding: 7px 8px; border-top: 1px solid var(--grid); text-align: right; } th:first-child, td:first-child { text-align: left; } th { color: var(--muted); font-weight: 600; } thead th { border-top: 0; }
 details { margin-top: 18px; } summary { min-height: 32px; cursor: pointer; font-weight: 600; }
 .voisines { display: flex; justify-content: space-between; gap: 12px; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 13.5px; } .voisines .lien:last-child { margin-left: auto; text-align: right; }
@@ -118,6 +122,8 @@ details { margin-top: 18px; } summary { min-height: 32px; cursor: pointer; font-
 @media (max-width: 940px) {
   .plan { grid-template-columns: minmax(0, 1fr); } .cadre-carte { position: relative; top: 0; } #carte { height: min(62vh, 104vw); min-height: 340px; } .panneau { min-height: 0; scroll-margin-top: 10px; }
 }
+@media (max-width: 1240px) { .stations.large .c-surface:not(.tel), .stations.large .c-habituel:not(.tel) { display: none; } }
+@media (max-width: 1000px) { .stations.large .c-ev24:not(.tel), .stations.large .c-j3:not(.tel) { display: none; } }
 @media (max-width: 860px) { .stations .c-habituel:not(.tel) { display: none; } }
 @media (max-width: 640px) {
   .stations .c:not(.tel), .stations .no { display: none; } .stations td { padding: 9px 6px; } .stations th button { padding: 6px; } .stations td.ou, .stations th.ou { padding-left: 0; }
