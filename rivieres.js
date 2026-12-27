@@ -72,10 +72,20 @@ async function tracer() {      // contour de la France et cours d'eau
   fond.pays = L.polygon(T.pays.map(pts), { ...stylePays(), interactive: false, smoothFactor: .6 }).addTo(carte);
   const lignes = [], tracee = (l, lisse, plus) => { const p = L.polyline(l.map(pts), { smoothFactor: lisse, interactive: false }); lignes.push({ p, b: p.getBounds(), ...plus }); return p; };
   fond.autres = L.featureGroup(T.autres.map(([nom, l]) => tracee(l, 1, { texte: `<b>${html(nom)}</b>pas de station suivie` }))).addTo(carte);      // rivières sans station : dessinées en pâle, avec leur nom
-  Object.entries(T.rivieres).forEach(([c, l]) => { if (!R[c]) return; traces[c] = tracee(l, .8, { code: c, texte: `<b>${html(nomRiviere(R[c]))}</b>${pluriel(R[c].s.length, "station")}` }).addTo(carte); });
+  Object.entries(T.rivieres).forEach(([c, l]) => { if (!R[c]) return; traces[c] = L.featureGroup([...troncons(R[c], l.map(pts))].map(([k, m]) => { const p = L.polyline(m, { smoothFactor: .8, interactive: false }); p.classe = k; lignes.push({ p, b: p.getBounds(), code: c, texte: `<b>${html(nomRiviere(R[c]))}</b>${k < 0 ? "" : CLASSES[k] + " ici pour la saison, "}${pluriel(R[c].s.length, "station")}` }); return p; })).addTo(carte); });
   survol(lignes);
   if (fond.bassin) { fond.bassin.bringToBack(); fond.pays.bringToBack(); } Object.values(couche).forEach((m) => m.bringToFront()); peindre(); chargerReperes();
   const s = S.find((x) => x.code === choix.s); if (choix.r && cleBassin(R[choix.r], s) in zones) cadrer(R[choix.r], s, false);      // sinon « suivre » cadre quand le bassin arrive
+}
+/* la rivière porte la couleur : chaque bout prend celle de la station la plus proche sur la même rivière ; à plus de 50 km de toute station, ou si l'appareil est bloqué, il reste pâle ; une station sur un vieux bras (NOTES) ne parle pas pour toute la rivière */
+const LOIN = (50 / 111.2) ** 2;
+function troncons(r, lignes) {
+  const X = r.s.map((i) => S[i]).filter((s) => s.classe >= 0 && !NOTES[s.code] && !(s.souci && /fige|arriere/.test(s.souci[0]))), T = new Map(), ajouter = (c, l) => { if (l.length > 1) T.has(c) ? T.get(c).push(l) : T.set(c, [l]); };
+  lignes.forEach((l) => {
+    const k = Math.cos(l[0][0] * Math.PI / 180) ** 2, c = l.map(([y, x]) => { let d = LOIN, m = -3; for (const s of X) { const e = (y - s.lat) ** 2 + (x - s.lon) ** 2 * k; if (e < d) { d = e; m = s.classe; } } return m; });
+    let j = 0; for (let i = 1; i < l.length; i++) if (c[i] !== c[j]) { ajouter(c[j], l.slice(j, i + 1)); j = i; } ajouter(c[j], l.slice(j));
+  });
+  return T;
 }
 function survol(lignes) {      // la rivière la plus proche du doigt ou de la souris, et non la dernière dessinée
   const bulle = L.tooltip({ direction: "top", offset: [0, -8] }), boite = carte.getContainer(); let attente = 0;
@@ -159,21 +169,22 @@ const texteBassin = (r, s) => {
 function peindre() {
   if (!carte) return; const zoom = carte.getZoom(), z = Math.max(0, zoom - 5.5), pres = Math.min(1, Math.max(0, (zoom - 6.1) / 1.4)), fin = zoom < 5.3 ? .6 : 1, an = css("--anneau"), enc = css("--ink");
   if (fond.autres) fond.autres.setStyle({ color: css(fond.bassin ? "--riviere" : "--riviere-fond"), opacity: fond.bassin ? .5 : 1, weight: (.6 + .25 * z) * fin });
-  Object.entries(traces).forEach(([c, p]) => { const m = Math.max(...R[c].s.map((i) => S[i].moyen)), on = c === choix.r; p.setStyle({ color: css(on ? "--eau" : "--riviere"), weight: ((on ? 1.9 : .6) + Math.log10(1 + m) * .85 + .35 * z) * fin, opacity: choix.r && !on ? .55 : 1 }); });
+  const teinte = [0, 1, 2, 3, 4].map((c) => css("--c" + c)), pale = css("--riviere-fond");
+  Object.entries(traces).forEach(([c, g]) => { const m = Math.max(...R[c].s.map((i) => S[i].moyen)), on = c === choix.r; g.eachLayer((p) => p.setStyle({ color: teinte[p.classe] || pale, weight: ((on ? 1.9 : .6) + Math.log10(1 + m) * .85 + .35 * z) * fin, opacity: choix.r ? (on ? 1 : .3) : filtre != null && p.classe !== filtre ? .16 : 1 })); });
   const vues = montrees(zoom);      // la station choisie, celles de la rivière choisie et celles d'une couleur choisie se voient toujours
   S.forEach((s) => {
-    const sel = s.code === choix.s, vue = sel || vues.has(s.code) || (choix.r && s.riviere === choix.r) || (!choix.r && filtre != null && s.classe === filtre), mien = !choix.r || s.riviere === choix.r, ok = (filtre == null || s.classe === filtre) && mien, vide = s.classe < 0;
+    const sel = s.code === choix.s, vue = sel || vues.has(s.code) || (choix.r && s.riviere === choix.r) || (!choix.r && filtre < 0 && filtre != null && s.classe === filtre), mien = !choix.r || s.riviere === choix.r, ok = (filtre == null || s.classe === filtre) && mien, vide = s.classe < 0, seule = !vide && !traces[s.riviere];      // les stations sont des points blancs, sauf si leur rivière n'est pas dessinée
     if (!vue) { couche[s.code].options.interactive = false; couche[s.code].setStyle({ stroke: false, fillOpacity: 0 }); return; }
     const t = sel ? 1 : choix.r && mien ? Math.max(pres, .75) : filtre != null && ok ? Math.max(pres, .4) : Math.max(pres, .45), plein = (2.6 + 1.25 * Math.log10(1 + s.moyen)) * (1 + .09 * z) * (sel ? 1.35 : 1);      // de loin, on voit les rivières ; les stations grossissent en zoomant
     couche[s.code].options.interactive = t > .2;
-    couche[s.code].setStyle({ radius: 1.1 * fin + t * (plein - 1.1 * fin), stroke: t > .2, color: sel ? enc : vide ? css("--muted") : an, weight: sel ? 3 : vide ? 1.5 : Math.min(1, .4 + t), dashArray: s.classe === -1 && !sel ? "2 2.5" : null, opacity: ok || sel ? 1 : 0, fillColor: vide ? (t > .2 ? an : css("--muted")) : css("--c" + s.classe), fillOpacity: ok || sel ? 1 : .14 });
+    couche[s.code].setStyle({ radius: 1.1 * fin + t * (plein - 1.1 * fin), stroke: t > .2, color: sel ? enc : seule ? an : css(vide ? "--muted" : "--ink-2"), weight: sel ? 3 : vide ? 1.5 : Math.min(1.2, .4 + t), dashArray: s.classe === -1 && !sel ? "2 2.5" : null, opacity: ok || sel ? 1 : 0, fillColor: seule ? teinte[s.classe] : an, fillOpacity: ok || sel ? 1 : .14 });
     if (sel) couche[s.code].bringToFront();
   });
   if (barrages.size) devant();
 }
 function legende() {
   const n = (c) => S.filter((s) => s.classe === c).length, d = date(Date.parse(D.jour + "T12:00Z"), { day: "numeric", month: "long" });
-  $("legende").innerHTML = `<p>Zoomez pour voir plus de stations, puis les barrages <svg class="mur" viewBox="0 0 22 12" width="22" height="12" aria-hidden="true"><path class="eau" d="M1 6h20"/><path d="M8.500 1.200H13v9.600H8.500"/></svg> ; une rivière choisie montre les siens. Couleur des stations : débit des 24 dernières heures comparé à d'habitude autour du ${d}, depuis ${D.annees[0]}</p>` + [0, 1, 2, 3, 4, -2, -1].filter((c) => n(c)).map((c) => `<button type="button" data-c="${c}" aria-pressed="false"><i class="${ROND(c)}" style="--c:${COULEUR(c)}"></i>${c === -1 ? "sans relevé récent" : c < 0 ? "pas de comparaison" : CLASSES[c]} <span>${n(c)}</span></button>`).join("");
+  $("legende").innerHTML = `<p>Zoomez pour voir plus de stations, puis les barrages <svg class="mur" viewBox="0 0 22 12" width="22" height="12" aria-hidden="true"><path class="eau" d="M1 6h20"/><path d="M8.500 1.200H13v9.600H8.500"/></svg> ; une rivière choisie montre les siens. Couleur des rivières : débit des 24 dernières heures à la station la plus proche, comparé à d'habitude autour du ${d}, depuis ${D.annees[0]}</p>` + [0, 1, 2, 3, 4, -2, -1].filter((c) => n(c)).map((c) => `<button type="button" data-c="${c}" aria-pressed="false"><i class="${c < 0 ? ROND(c) : "trait"}" style="--c:${COULEUR(c)}"></i>${c === -1 ? "sans relevé récent" : c < 0 ? "pas de comparaison" : CLASSES[c]} <span>${n(c)}</span></button>`).join("");
   $("legende").querySelectorAll("button").forEach((b) => { b.onclick = () => { const c = +b.dataset.c; filtre = filtre === c ? null : c; $("legende").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", filtre === +x.dataset.c)); peindre(); }; });
 }
 

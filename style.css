@@ -1,13 +1,13 @@
 :root {
   --page: #f4f3f0; --surface: #fff; --wash: #f7f6f2; --ink: #161616; --ink-2: #4a4843; --muted: #6f6b62; --border: #e4e1da; --grid: #ece9e2; --mer: #fbfaf7; --terre: #efece4; --terre-bord: #cfc9bb;
   --eau: #1f6fb5; --eau-clair: rgba(31, 111, 181, .16); --riviere: #5f9dd2; --riviere-fond: #c3d8ea; --mesure: #161616; --habituel: rgba(120, 113, 98, .2); --habituel-large: rgba(120, 113, 98, .11); --habituel-trait: #8a8475;
-  --c0: #7a3e0c; --c1: #e08e0b; --c2: #9d9c98; --c3: #3a8fd4; --c4: #0f3a80; --anneau: #fff; --barrage: #57534a;
+  --c0: #4d2c08; --c1: #e6b01c; --c2: #5f9dd2; --c3: #f0625c; --c4: #b8083a; --anneau: #fff; --barrage: #57534a;
   --ombre: 0 1px 2px rgba(20, 20, 20, .04), 0 8px 28px rgba(20, 20, 20, .06); --rayon: 20px;
 }
 :root[data-theme="dark"] {
   --page: #0e0e0e; --surface: #171717; --wash: #1f1f1f; --ink: #f2f0ea; --ink-2: #cfcac0; --muted: #a39e93; --border: #2c2c2c; --grid: #262626; --mer: #131313; --terre: #1e1e1d; --terre-bord: #45433e;
   --eau: #6db4f2; --eau-clair: rgba(109, 180, 242, .2); --riviere: #4a86b9; --riviere-fond: #28435a; --mesure: #f2f0ea; --habituel: rgba(190, 183, 168, .17); --habituel-large: rgba(190, 183, 168, .1); --habituel-trait: #a39e93;
-  --c0: #ffc27a; --c1: #c9761a; --c2: #65645f; --c3: #3a86cc; --c4: #a9d4ff; --anneau: #171717; --barrage: #d8d3c8; --ombre: none;
+  --c0: #fbe7b0; --c1: #9c6f14; --c2: #4a86b9; --c3: #e64a5e; --c4: #ffa0c0; --anneau: #171717; --barrage: #d8d3c8; --ombre: none;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
@@ -21,7 +21,7 @@ button { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--eau); outline-offset: 2px; }
 #contenu:focus { outline: none; }
 .lisere { display: flex; height: 4px; } .lisere span { flex: 1; }
-.lisere span:nth-child(1) { background: var(--c4); } .lisere span:nth-child(2) { background: var(--c3); } .lisere span:nth-child(3) { background: #a9d4ff; }
+.lisere span:nth-child(1) { background: #0f3a80; } .lisere span:nth-child(2) { background: #3a8fd4; } .lisere span:nth-child(3) { background: #a9d4ff; }
 .exemple-bandeau { margin: 0; padding: 12px 20px; background: #c8282f; color: #fff; text-align: center; } .exemple-bandeau b { margin-right: 8px; font-size: 20px; letter-spacing: 3px; }
 
 .haut { display: flex; justify-content: space-between; align-items: center; width: min(1360px, 100% - 40px); margin: 18px auto 0; }
@@ -63,6 +63,7 @@ h1 { margin: 0; font-size: clamp(30px, 4.6vw, 54px); line-height: 1.05; letter-s
 .legende button:hover { background: var(--wash); } .legende button[aria-pressed="true"] { border-color: var(--ink); background: var(--wash); font-weight: 700; }
 .legende span { color: var(--muted); font-variant-numeric: tabular-nums; }
 .rond { flex: none; display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+.trait { flex: none; display: inline-block; width: 20px; height: 4px; border-radius: 2px; background: var(--c); }
 .rond.vide { background: none; border: 2px solid var(--muted); } .rond.vieux { border-style: dotted; }
 
 .panneau { min-height: 440px; padding: clamp(18px, 2vw, 28px); border: 1px solid var(--border); border-radius: var(--rayon); background: var(--surface); box-shadow: var(--ombre); }
