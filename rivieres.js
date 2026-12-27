@@ -187,9 +187,10 @@ function recherche() {
     ul.innerHTML = L2.length ? L2.map((x, i) => `<li role="option" id="o${i}" aria-selected="${i === 0}" data-i="${i}">${x.h[0] === "r" ? '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M2 9c3.500-3 6.500-3 10 0s6.500 3 10 0M2 16c3.500-3 6.500-3 10 0s6.500 3 10 0" fill="none" stroke="var(--eau)" stroke-width="2.400" stroke-linecap="round"/></svg>' : `<i class="${ROND(x.c)}" style="--c:${COULEUR(x.c)}"></i>`}<span>${html(x.t)}</span><small>${html(x.d)}</small></li>`).join("") : '<li class="rien">Aucune rivière ni ville trouvée</li>';
     ul.hidden = false; ch.setAttribute("aria-expanded", "true"); if (L2.length) ch.setAttribute("aria-activedescendant", "o0");
   };
-  ch.oninput = () => { if (!tab.on) return montrer(); tab.texte = ch.value; tab.n = PAGE; lister(); }; ch.onfocus = () => { if (!tab.on) montrer(); };      // sous l'onglet « Tableau », la même case filtre les lignes ch.onblur = () => setTimeout(fermer, 150); ul.onmousedown = (e) => { e.preventDefault(); const li = e.target.closest("[data-i]"); if (li) aller(L2[+li.dataset.i]); };
+  ch.oninput = () => { if (!tab.on) return montrer(); tab.texte = ch.value; tab.n = PAGE; lister(); }; ch.onfocus = () => { if (!tab.on) montrer(); };      // sous l'onglet « Tableau », la même case filtre les lignes
+  ch.onblur = () => setTimeout(fermer, 150); ul.onmousedown = (e) => { e.preventDefault(); const li = e.target.closest("[data-i]"); if (li) aller(L2[+li.dataset.i]); };
   ch.onkeydown = (e) => {
-    if (tab.on) return; if (e.key === "Escape") return fermer(); if (e.key === "Enter") { e.preventDefault(); return aller(L2[a]); } if (!["ArrowDown", "ArrowUp"].includes(e.key) || !L2.length) return; e.preventDefault(); a = (a + (e.key === "ArrowDown" ? 1 : -1) + L2.length) % L2.length;
+    if (tab.on) return; if (e.key === "Escape") return fermer(); if (e.key === "Enter") { e.preventDefault(); return ul.hidden ? montrer() : aller(L2[a]); } if (!["ArrowDown", "ArrowUp"].includes(e.key) || !L2.length) return; e.preventDefault(); a = (a + (e.key === "ArrowDown" ? 1 : -1) + L2.length) % L2.length;
     ul.querySelectorAll("[data-i]").forEach((li, i) => { li.setAttribute("aria-selected", i === a); if (i === a) { li.scrollIntoView({ block: "nearest" }); ch.setAttribute("aria-activedescendant", li.id); } });
   };
 }
@@ -223,7 +224,7 @@ const adresse = () => `#t=${tab.sens > 0 ? "-" : ""}${tab.tri}`;
 const VUES = ["carte", "tableau", "precision"];
 function basculer(v) {
   if (tab.on) tab.y = scrollY; tab.vue = v; tab.on = v === "tableau"; VUES.forEach((x) => { $("vue-" + x).hidden = x !== v; $("onglet-" + x).setAttribute("aria-selected", x === v); $("onglet-" + x).tabIndex = x === v ? 0 : -1; });
-  $("cherche").value = tab.on ? tab.texte : ""; $("cherche").setAttribute("aria-label", tab.on ? "Filtrer le tableau : une rivière, une ville ou un département" : "Chercher une rivière, une ville ou un département");
+  $("trouve").hidden = true; $("cherche").setAttribute("aria-expanded", "false"); $("cherche").value = tab.on ? tab.texte : ""; $("cherche").setAttribute("aria-label", tab.on ? "Filtrer le tableau : une rivière, une ville ou un département" : "Chercher une rivière, une ville ou un département");
 }
 function ouvrirTableau(v) {
   const c = v.replace(/^-/, ""), avant = tab.on; if (COLONNES.some((k) => k.c === c)) { tab.tri = c; tab.sens = v[0] === "-" ? 1 : -1; }
