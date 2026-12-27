@@ -33,11 +33,12 @@ async function depart() {
   $("surtitre").textContent = `Débits mesurés jusqu'au ${jourLong(Date.parse(D.mesure))}, ${heure(Date.parse(D.mesure))}`;
   faireCarte(); legende(); recherche(); lireAide(); window.addEventListener("hashchange", suivre); suivre(true);
 }
-function theme(n) { document.documentElement.dataset.theme = n; $("theme").setAttribute("aria-pressed", n === "dark"); if (carte) { peindre(); if (fond.pays) fond.pays.setStyle(stylePays()); } if (graph) dessiner(); }
+function theme(n) { document.documentElement.dataset.theme = n; $("theme").setAttribute("aria-pressed", n === "dark"); if (carte) { peindre(); if (fond.pays) fond.pays.setStyle(stylePays()); if (fond.bassin) fond.bassin.setStyle(styleBassin()); } if (graph) dessiner(); }
 const nomRiviere = (r) => r.nom + (r.ou ? ` (${r.ou})` : ""), pluriel = (n, m) => `${nb(n, 0)} ${m}${n > 1 ? "s" : ""}`;
 
 /* ------------------------------------------------------------ carte */
-const fond = {}; let surStation = false;
+const fond = {}, zones = {}; let surStation = false;
+const pts = (l) => { let x = 0, y = 0; const o = []; for (let i = 0; i < l.length; i += 2) { x += l[i]; y += l[i + 1]; o.push([y / 1e4, x / 1e4]); } return o; };      // écarts en 1/10 000 de degré
 const stylePays = () => ({ color: css("--terre-bord"), weight: 1, fillColor: css("--terre"), fillOpacity: 1 });
 function faireCarte() {
   carte = L.map("carte", { zoomSnap: .25, zoomDelta: .75, wheelPxPerZoomLevel: 110, attributionControl: false, zoomControl: false, preferCanvas: true, renderer: L.canvas({ tolerance: 7, padding: .4 }), maxZoom: 11.5, fadeAnimation: false });
@@ -58,13 +59,12 @@ function france(b, anime) { carte.fitBounds(b, { padding: [14, 14], animate: ani
 async function tracer() {      // contour de la France et cours d'eau
   if (!D.trace) return;
   let T; try { T = await json("data/cours_eau.json"); } catch (e) { return; }
-  const pts = (l) => { let x = 0, y = 0; const o = []; for (let i = 0; i < l.length; i += 2) { x += l[i]; y += l[i + 1]; o.push([y / 1e4, x / 1e4]); } return o; };      // écarts en 1/10 000 de degré
   fond.pays = L.polygon(T.pays.map(pts), { ...stylePays(), interactive: false, smoothFactor: .6 }).addTo(carte);
   const lignes = [], tracee = (l, lisse, plus) => { const p = L.polyline(l.map(pts), { smoothFactor: lisse, interactive: false }); lignes.push({ p, b: p.getBounds(), ...plus }); return p; };
   fond.autres = L.featureGroup(T.autres.map(([nom, l]) => tracee(l, 1, { texte: `<b>${html(nom)}</b>pas de station suivie` }))).addTo(carte);      // rivières sans station : dessinées en pâle, avec leur nom
   Object.entries(T.rivieres).forEach(([c, l]) => { if (!R[c]) return; traces[c] = tracee(l, .8, { code: c, texte: `<b>${html(nomRiviere(R[c]))}</b>${pluriel(R[c].s.length, "station")}` }).addTo(carte); });
   survol(lignes);
-  Object.values(couche).forEach((m) => m.bringToFront()); peindre(); if (choix.r) cadrer(R[choix.r]);
+  if (fond.bassin) { fond.bassin.bringToBack(); fond.pays.bringToBack(); } Object.values(couche).forEach((m) => m.bringToFront()); peindre(); if (choix.r) cadrer(R[choix.r]);
 }
 function survol(lignes) {      // la rivière la plus proche du doigt ou de la souris, et non la dernière dessinée
   const bulle = L.tooltip({ direction: "top", offset: [0, -8] }), boite = carte.getContainer(); let attente = 0;
@@ -76,11 +76,21 @@ function survol(lignes) {      // la rivière la plus proche du doigt ou de la s
   const cacher = () => { bulle.remove(); boite.style.cursor = ""; }, montrer = (l, e) => { bulle.setContent(l.texte).setLatLng(e.latlng).addTo(carte); etiquette = bulle; };
   carte.on("mousemove", (e) => { if (attente) return; attente = requestAnimationFrame(() => { attente = 0; const l = surStation ? null : proche(e); if (!l) return cacher(); boite.style.cursor = "pointer"; montrer(l, e); }); });
   carte.on("mouseout movestart zoomstart", () => { cancelAnimationFrame(attente); attente = 0; cacher(); });
-  carte.on("click", (e) => { const l = proche(e); if (!l) return cacher(); if (l.code) location.hash = "r=" + l.code; else montrer(l, e); });
+  carte.on("click", (e) => { const l = proche(e); if (!l) { cacher(); if (choix.r) $("france").click(); return; } if (l.code) location.hash = "r=" + l.code; else montrer(l, e); });
 }
+/* bassin versant de la rivière choisie : toute la zone dont l'eau de pluie finit dans la rivière */
+const styleBassin = () => ({ color: css("--eau"), weight: 1.5, opacity: .75, fillColor: css("--eau"), fillOpacity: .16, lineJoin: "round" });
+async function bassin(r) {
+  if (fond.bassin && fond.bassin.code !== (r && r.code)) { fond.bassin.remove(); fond.bassin = null; }
+  if (!r || fond.bassin) return;
+  if (!(r.code in zones)) { try { zones[r.code] = await json("data/bassins/" + r.code + ".json"); } catch (e) { zones[r.code] = null; } }
+  const z = zones[r.code]; if (!z || !z.c || choix.r !== r.code || fond.bassin) return;
+  fond.bassin = L.polygon(z.c.map((c) => [pts(c)]), { ...styleBassin(), interactive: false, smoothFactor: .8 }).addTo(carte); fond.bassin.code = r.code; fond.bassin.bringToBack(); if (fond.pays) fond.pays.bringToBack();
+}
+const texteBassin = (r) => { const z = zones[r.code]; return z && z.non ? `<p class="note">${z.non === "hors" ? "Son bassin versant est presque entièrement à l'étranger : il n'est pas dessiné." : "Son bassin versant n'est pas dessiné : son contour est trop incertain."}</p>` : z ? `<p class="note bassin"><i></i><span>En bleu sur la carte : son bassin versant. Toute la pluie qui tombe dans cette zone et qui s'écoule finit dans la rivière. Environ ${nb(z.km2, 0)} km²${z.etr ? ", sans la partie à l'étranger, qui n'est pas dessinée" : ""}.</span></p>` : ""; };
 function peindre() {
   if (!carte) return; const zoom = carte.getZoom(), z = Math.max(0, zoom - 5.5), pres = Math.min(1, Math.max(0, (zoom - 6.1) / 1.4)), fin = zoom < 5.3 ? .6 : 1, an = css("--anneau"), enc = css("--ink");
-  if (fond.autres) fond.autres.setStyle({ color: css("--riviere-fond"), weight: (.6 + .25 * z) * fin });
+  if (fond.autres) fond.autres.setStyle({ color: css(fond.bassin ? "--riviere" : "--riviere-fond"), opacity: fond.bassin ? .5 : 1, weight: (.6 + .25 * z) * fin });
   Object.entries(traces).forEach(([c, p]) => { const m = Math.max(...R[c].s.map((i) => S[i].moyen)), on = c === choix.r; p.setStyle({ color: css(on ? "--eau" : "--riviere"), weight: ((on ? 1.9 : .6) + Math.log10(1 + m) * .85 + .35 * z) * fin, opacity: choix.r && !on ? .55 : 1 }); });
   S.forEach((s) => {
     const sel = s.code === choix.s, mien = !choix.r || s.riviere === choix.r, ok = (filtre == null || s.classe === filtre) && mien, vide = s.classe < 0;
@@ -121,12 +131,13 @@ async function suivre(debut) {
   if (etiquette) { carte.closeTooltip(etiquette); etiquette = null; }
   const avant = choix.r; choix = { r: r ? r.code : null, s: s ? s.code : null }; if (graph) { graph.destroy(); graph = null; }
   if (filtre != null && r) { filtre = null; $("legende").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", "false")); }
+  await bassin(r); if (choix.r !== (r ? r.code : null) || choix.s !== (s ? s.code : null)) return;      // un autre clic est arrivé pendant le chargement
   if (s) { if (debut === true || !carte.getBounds().pad(-.08).contains([s.lat, s.lon]) || avant !== choix.r) cadrer(r); } else if (r) cadrer(r);
   $("france").hidden = !choix.r && carte.getZoom() <= carte.getMinZoom() + .35; peindre();
   if (s) await pageStation(s, r); else if (r) pageRiviere(r); else pageFrance();
   if (debut !== true) { const t = $("panneau").querySelector("h2"); if (t) t.focus({ preventScroll: true }); if (matchMedia("(max-width: 940px)").matches && r) $("panneau").scrollIntoView({ behavior: "smooth", block: "start" }); }
 }
-function cadrer(r) { const b = L.latLngBounds(r.s.map((i) => [S[i].lat, S[i].lon])); if (traces[r.code]) b.extend(traces[r.code].getBounds()); carte.fitBounds(b.pad(.12), { maxZoom: 9, padding: [24, 24], animate: true }); }
+function cadrer(r) { const b = L.latLngBounds(r.s.map((i) => [S[i].lat, S[i].lon])); if (traces[r.code]) b.extend(traces[r.code].getBounds()); if (fond.bassin && fond.bassin.code === r.code) b.extend(fond.bassin.getBounds()); carte.fitBounds(b.pad(.06), { maxZoom: 9, padding: [24, 24], animate: true }); }
 const ligne = (s, sous) => `<li><button type="button" data-h="s=${s.code}"><i class="rond${s.classe < 0 ? " vide" : ""}" style="--c:${COULEUR(s.classe)}"></i><span><b>${html(sous ? s.nom + " à " + s.ou : s.ou)}</b><small>${s.classe < 0 ? (s.t ? "dernier relevé " + quand(Date.parse(s.t)) : "aucun relevé depuis un mois") : CLASSES[s.classe] + " pour la saison"}${NOTES[s.code] ? " · " + NOTES[s.code][0] : ""}</small></span><span class="val">${debit(s.q)} m³/s<small>d'habitude ${debit(s.habituel)}</small></span></button></li>`;
 const relier = () => $("panneau").querySelectorAll("[data-h]").forEach((b) => { b.onclick = () => { location.hash = b.dataset.h; }; });
 
@@ -160,7 +171,7 @@ function pourquoi(u, v, ouvert) {
 }
 function pageRiviere(r) {
   const P = r.s.slice(1).map((i, k) => [S[r.s[k]], S[i]]).filter(([u, v]) => pourquoi(u, v)), N = r.s.map((i) => S[i]).filter((s) => NOTES[s.code]), seul = P.length + N.length === 1;
-  $("panneau").innerHTML = `<p class="fil"><button type="button" class="lien" data-h="">France</button></p><h2 tabindex="-1">${html(nomRiviere(r))}</h2><p class="sous-titre">${pluriel(r.s.length, "station")} de mesure${r.s.length > 1 ? ", de la source vers la mer" : ""}. Choisissez une station pour voir sa courbe.</p>`
+  $("panneau").innerHTML = `<p class="fil"><button type="button" class="lien" data-h="">France</button></p><h2 tabindex="-1">${html(nomRiviere(r))}</h2><p class="sous-titre">${pluriel(r.s.length, "station")} de mesure${r.s.length > 1 ? ", de la source vers la mer" : ""}. Choisissez une station pour voir sa courbe.</p>${texteBassin(r)}`
     + `<div style="margin-top:14px">${r.s.length > 1 ? '<span class="sens">amont ↓</span>' : ""}<ul class="liste${r.s.length > 1 ? " descente" : ""}">${r.s.map((i) => ligne(S[i])).join("")}</ul>${r.s.length > 1 ? '<span class="sens">aval</span>' : ""}</div>` + N.map((s) => note(s, seul)).join("") + P.map(([u, v]) => pourquoi(u, v, seul)).join(""); relier();
 }
 async function pageStation(s, r) {
