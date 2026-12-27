@@ -110,6 +110,7 @@ h3 { margin: 26px 0 10px; font-size: 16px; letter-spacing: -.01em; }
 .jours { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; } .jours div { padding: 10px 4px; border-radius: 12px; background: var(--wash); text-align: center; } .jours small { display: block; color: var(--muted); font-size: 12px; } .jours b { display: block; margin: 2px 0; font-size: 16px; font-variant-numeric: tabular-nums; }
 .jours .rond { width: 10px; height: 10px; } .pic { margin: 12px 0 0; }
 .semaine td, .semaine th { padding: 7px 6px; white-space: nowrap; } .semaine .rond { width: 8px; height: 8px; margin-right: 5px; border-width: 1.5px; } .semaine td:first-child, .semaine th:first-child { position: sticky; left: 0; max-width: 140px; padding-left: 0; background: var(--surface); white-space: normal; } .semaine .lien { min-height: 0; line-height: 1.25; }
+.bilan th { vertical-align: bottom; } .bilan th small, .bilan td small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 400; } .bilan td { vertical-align: top; } .cadre-table.haute { max-height: none; } .bilan td:first-child { white-space: nowrap; } #vue-precision .bilan { font-size: 14px; } .tuiles.quatre { grid-template-columns: repeat(4, 1fr); } .tuiles.quatre dd, .tuiles.quatre div:first-child dd { font-size: 28px; line-height: 1.15; }
 .cadre-table { overflow: auto; max-height: 340px; } table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; } th, td { padding: 7px 8px; border-top: 1px solid var(--grid); text-align: right; } th:first-child, td:first-child { text-align: left; } th { color: var(--muted); font-weight: 600; } thead th { border-top: 0; }
 details { margin-top: 18px; } summary { min-height: 32px; cursor: pointer; font-weight: 600; }
 .voisines { display: flex; justify-content: space-between; gap: 12px; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 13.5px; } .voisines .lien:last-child { margin-left: auto; text-align: right; }
@@ -129,7 +130,8 @@ details { margin-top: 18px; } summary { min-height: 32px; cursor: pointer; font-
 }
 @media (max-width: 560px) {
   .haut, main, .pied { width: calc(100% - 24px); } .haut { margin-top: 12px; }
-  .tuiles { grid-template-columns: 1fr 1fr; } .tuiles div:first-child { grid-column: 1 / -1; }
+  .tuiles, .tuiles.quatre { grid-template-columns: 1fr 1fr; } .tuiles:not(.quatre) div:first-child { grid-column: 1 / -1; } .onglets button { padding: 0 18px; }
+  .semaine.bilan { font-size: 12.5px; } .bilan td, .bilan th { padding: 7px 4px; } .bilan th { white-space: normal; } .bilan th small, .bilan td small { font-size: 10.5px; }
   .legende button { padding: 0 8px; } .graphique { height: 260px; }
   .jours { gap: 3px; } .jours div { padding: 8px 0; border-radius: 9px; } .jours b { font-size: 13.5px; letter-spacing: -.02em; }
 }
