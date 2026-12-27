@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>API du débit des rivières de France</title>
+  <meta name="description" content="Le débit de 2 256 stations de rivières françaises, heure par heure, en JSON et en CSV. Sans clé, sans inscription.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 12c4.5-4 8.500-4 13 0s8.500 4 13 0M3 21c4.500-4 8.500-4 13 0s8.500 4 13 0' fill='none' stroke='%231f6fb5' stroke-width='3.600' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../style.css?v=19">
+  <script src="api.js?v=19" defer></script>
+</head>
+<body>
+  <a class="aller" href="#contenu">Aller au contenu</a>
+  <div class="lisere" aria-hidden="true"><span></span><span></span><span></span></div>
+  <header class="haut">
+    <a class="marque" href="../" aria-label="Retour à la carte">
+      <svg class="marque-signe" viewBox="0 0 44 44" aria-hidden="true"><path d="M4 14c6-5.500 12-5.500 18 0s12 5.500 18 0M4 24c6-5.500 12-5.500 18 0s12 5.500 18 0M4 34c6-5.500 12-5.500 18 0s12 5.500 18 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+      <span class="marque-nom">Rivières de France</span>
+    </a>
+    <button type="button" id="theme" class="pastille" aria-pressed="false">
+      <svg class="ic-lune" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      <svg class="ic-soleil" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.500" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.900 4.900 7 7M17 17l2.100 2.100M4.900 19.100 7 17M17 7l2.100-2.100" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <span class="sr">Mode nuit</span>
+    </button>
+  </header>
+
+  <main id="contenu" class="api" tabindex="-1">
+    <section class="intro">
+      <p class="surtitre" id="surtitre">Sans clé, sans inscription</p>
+      <h1>L'API des rivières.</h1>
+      <div class="recherche" role="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.500 15.500 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="cherche" type="text" autocomplete="off" spellcheck="false" placeholder="Votre rivière ou votre ville…" aria-label="Chercher une station par rivière ou par ville" aria-controls="choix">
+      </div>
+    </section>
+
+    <section class="panneau" id="choix" aria-live="polite"></section>
+
+    <section class="panneau">
+      <h2>Les adresses</h2>
+      <div class="cadre-table haute"><table class="champs"><tbody>
+        <tr><td><a href="v1/stations.json">stations.json</a></td><td>Toutes les stations : dernier débit, débit habituel, prévision des 7 prochains jours.</td></tr>
+        <tr><td><a href="v1/station/V300002002.json">station/V300002002.json</a></td><td>Une station, ici le Rhône à Lyon : 30 jours heure par heure. Remplacez le code par celui de votre station.</td></tr>
+        <tr><td><a href="v1/stations.csv" download>stations.csv</a></td><td>Le même tableau que stations.json, une ligne par station.</td></tr>
+        <tr><td><a href="v1/stations_excel.csv" download>stations_excel.csv</a></td><td>Le même, pour Excel en français (virgules et points-virgules).</td></tr>
+        <tr><td><a href="v1/statut.json">statut.json</a></td><td>L'heure des dernières mesures et de la dernière prévision. À lire en premier pour savoir s'il y a du nouveau.</td></tr>
+      </tbody></table></div>
+      <p class="note">Toutes commencent par <code>https://mollinjulien.github.io/debit-rivieres/api/v1/</code></p>
+    </section>
+
+    <section class="panneau">
+      <div class="graph-tete"><h2>Exemple</h2><div class="segments" role="group" aria-label="Langage"><button type="button" data-l="python" aria-pressed="true">Python</button><button type="button" data-l="js" aria-pressed="false">JavaScript</button><button type="button" data-l="r" aria-pressed="false">R</button></div></div>
+      <pre id="code" tabindex="0" aria-label="Exemple de code"></pre>
+      <button type="button" class="plus" id="copier-code">Copier</button>
+    </section>
+
+    <section class="panneau">
+      <h2>Les champs</h2>
+      <div class="cadre-table haute"><table class="champs"><tbody><tr><td><code>code</code></td><td>code officiel de la station</td></tr><tr><td><code>riviere</code> <code>lieu</code></td><td>la rivière et l'endroit : « Le Rhône », « Lyon »</td></tr><tr><td><code>code_riviere</code></td><td>le même pour toutes les stations d'une rivière</td></tr><tr><td><code>commune</code> <code>departement</code></td><td>là où se trouve la station</td></tr><tr><td><code>latitude</code> <code>longitude</code></td><td>position, en degrés</td></tr><tr><td><code>surface_km2</code></td><td>surface du bassin versant, en km²</td></tr><tr><td><code>debit</code> <code>heure</code></td><td>dernier débit mesuré, en m³/s, et son heure</td></tr><tr><td><code>debit_moyen_24h</code></td><td>moyenne des 24 dernières heures</td></tr><tr><td><code>evolution_24h_pct</code></td><td>évolution sur 24 heures, en %</td></tr><tr><td><code>debit_habituel</code></td><td>débit habituel à cette période de l'année</td></tr><tr><td><code>etat</code></td><td><code>tres_bas</code>, <code>bas</code>, <code>normal</code>, <code>haut</code>, <code>tres_haut</code>, <code>sans_comparaison</code> ou <code>sans_releve_recent</code></td></tr><tr><td><code>remarque</code></td><td><code>releves_incomplets</code>, <code>valeur_bloquee</code> ou <code>eau_a_contresens</code> ; vide si tout va bien</td></tr><tr><td><code>jour</code></td><td>le jour des données, heure de Paris</td></tr><tr><td><code>prevision</code></td><td>débit moyen prévu pour chacun des 7 jours qui suivent <code>jour</code> (en CSV : <code>prevision_j1</code> à <code>prevision_j7</code>) ; vide pour l'instant</td></tr></tbody></table></div>
+      <h3>En plus, dans le fichier d'une station</h3>
+      <div class="cadre-table haute"><table class="champs"><tbody><tr><td><code>mesures</code></td><td>débit moyen de chaque heure sur 30 jours : <code>debit[0]</code> est l'heure <code>debut</code>, <code>debit[1]</code> l'heure suivante, etc.</td></tr><tr><td><code>habituel</code></td><td>niveaux habituels de chaque jour : <code>mediane</code>, <code>p25</code> à <code>p75</code> (un jour sur deux), <code>p10</code> à <code>p90</code> (8 jours sur 10)</td></tr><tr><td><code>prevision</code></td><td>7 jours heure par heure : <code>debit</code>, <code>bas</code>, <code>haut</code>, et la moyenne de chaque jour dans <code>jours</code></td></tr><tr><td><code>precision</code></td><td>nos erreurs sur un an, de demain à dans 7 jours</td></tr></tbody></table></div>
+    </section>
+
+    <section class="panneau">
+      <h2>Bon à savoir</h2>
+      <ul class="regles">
+        <li><b>Valeur manquante</b> : <code>null</code> en JSON, une case vide en CSV. Jamais de zéro à la place.</li>
+        <li><b>Heures</b> : temps universel (UTC). En France, ajoutez 1 heure l'hiver et 2 heures l'été.</li>
+        <li><b>Stable</b> : dans <code>v1</code>, un champ ne change jamais de nom et ne disparaît pas ; de nouveaux peuvent s'ajouter.</li>
+        <li><b>Erreurs</b> : un code inconnu donne une erreur 404. Les codes s'écrivent en majuscules.</li>
+        <li><b>Mise à jour</b> : elle n'est pas encore automatique. L'heure des dernières mesures est dans chaque fichier (<code>mesures_jusqu_a</code>). Relire plus d'une fois toutes les 10 minutes ne sert à rien.</li>
+        <li><b>Pas un service d'alerte</b> : mesures brutes, non vérifiées. En cas de crue, suivez <a href="https://www.vigicrues.gouv.fr" target="_blank" rel="noopener">vigicrues.gouv.fr</a>.</li>
+        <li><b>Source à citer</b> pour les débits mesurés : Hub'Eau, Licence Ouverte 2.0.</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>
