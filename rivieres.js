@@ -127,7 +127,7 @@ async function suivre(debut) {
   if (debut !== true) { const t = $("panneau").querySelector("h2"); if (t) t.focus({ preventScroll: true }); if (matchMedia("(max-width: 940px)").matches && r) $("panneau").scrollIntoView({ behavior: "smooth", block: "start" }); }
 }
 function cadrer(r) { const b = L.latLngBounds(r.s.map((i) => [S[i].lat, S[i].lon])); if (traces[r.code]) b.extend(traces[r.code].getBounds()); carte.fitBounds(b.pad(.12), { maxZoom: 9, padding: [24, 24], animate: true }); }
-const ligne = (s, sous) => `<li><button type="button" data-h="s=${s.code}"><i class="rond${s.classe < 0 ? " vide" : ""}" style="--c:${COULEUR(s.classe)}"></i><span><b>${html(sous ? s.nom + " à " + s.ou : s.ou)}</b><small>${s.classe < 0 ? (s.t ? "dernier relevé " + quand(Date.parse(s.t)) : "aucun relevé depuis un mois") : CLASSES[s.classe] + " pour la saison"}</small></span><span class="val">${debit(s.q)} m³/s<small>d'habitude ${debit(s.habituel)}</small></span></button></li>`;
+const ligne = (s, sous) => `<li><button type="button" data-h="s=${s.code}"><i class="rond${s.classe < 0 ? " vide" : ""}" style="--c:${COULEUR(s.classe)}"></i><span><b>${html(sous ? s.nom + " à " + s.ou : s.ou)}</b><small>${s.classe < 0 ? (s.t ? "dernier relevé " + quand(Date.parse(s.t)) : "aucun relevé depuis un mois") : CLASSES[s.classe] + " pour la saison"}${NOTES[s.code] ? " · " + NOTES[s.code][0] : ""}</small></span><span class="val">${debit(s.q)} m³/s<small>d'habitude ${debit(s.habituel)}</small></span></button></li>`;
 const relier = () => $("panneau").querySelectorAll("[data-h]").forEach((b) => { b.onclick = () => { location.hash = b.dataset.h; }; });
 
 function pageFrance() {
@@ -136,15 +136,38 @@ function pageFrance() {
   $("panneau").innerHTML = `<h2 tabindex="-1">La France aujourd'hui</h2><p class="sous-titre">Sur ${nb(V.length, 0)} stations de mesure, ${dit(bas)} ont moins d'eau que d'habitude à cette période, ${dit(haut)} en ont plus.</p><div class="bandes" role="img" aria-label="${n.map((x, c) => `${CLASSES[c]} : ${x}`).join(", ")}">${n.map((x, c) => (x ? `<i style="--c:var(--c${c});flex:${x}" title="${CLASSES[c]} : ${x}"></i>` : "")).join("")}</div>`
     + `<h3>Les plus gros débits, rivière par rivière</h3><ul class="liste">${grandes.map((s) => ligne(s, true)).join("")}</ul>` + (hautes.length ? `<h3>Les plus hautes par rapport à d'habitude</h3><ul class="liste">${hautes.map((s) => ligne(s, true)).join("")}</ul>` : ""); relier();
 }
+/* une station qui voit passer moins d'eau que la précédente, pourtant en amont */
+const CAUSES = {
+  "W011001001>W011001101": "Entre les deux, au barrage d'Aigueblanche, une partie de l'eau part dans une galerie jusqu'à la centrale électrique de Randens, sur l'Arc. L'Arc la rend à l'Isère plus bas, après Albertville.",
+  "H507104001>H507101002": "À Saint-Dizier, un canal prend de l'eau de la Marne pour remplir le lac du Der, surtout de novembre à juin. Le lac la rend à la rivière quand elle est basse."
+};
+/* une station dont le débit surprend, quoi que disent les autres */
+const PRUDENCE = (s) => `Il paraît trop élevé pour une rivière qui ne reçoit à cet endroit que l'eau de ${nb(s.surface, 0)} km², et il change très peu d'une année à l'autre. À prendre avec prudence.`;
+const DURANCE = () => "Le barrage de Serre-Ponçon retient l'eau, puis une grande partie part dans un canal qui alimente des centrales électriques. Il n'en reste qu'une petite part dans le lit de la rivière, où se trouve la station.";
+const NOTES = {
+  V457001001: ["ancien lit du fleuve", "Pourquoi si peu d'eau à Bourg-Saint-Andéol ?", () => { const t = S.find((x) => x.code === "V720001002"); return `La station est sur le « Vieux Rhône », l'ancien lit du fleuve. Juste en amont, au barrage de Donzère, la plus grande partie de l'eau part dans le canal de Donzère-Mondragon, vers une centrale électrique. L'ancien lit garde surtout un débit minimum obligatoire, d'environ 75 m³/s. L'eau du canal revient plus bas${t && t.classe >= 0 ? ` : à Tarascon, il passe ${debit(t.q)} m³/s` : ""}.`; }],
+  X051591001: ["eau détournée par un canal", "Pourquoi si peu d'eau à Valserres ?", DURANCE],
+  X111501001: ["eau détournée par un canal", "Pourquoi si peu d'eau à Salignac ?", DURANCE],
+  O654294001: ["mesure à prendre avec prudence", "Ce débit est-il fiable à Mirande ?", PRUDENCE],
+  O622251001: ["mesure à prendre avec prudence", "Ce débit est-il fiable à Masseube ?", PRUDENCE]
+};
+const note = (s, ouvert) => (NOTES[s.code] ? `<details class="pourquoi"${ouvert ? " open" : ""}><summary>${html(NOTES[s.code][1])}</summary><p>${html(NOTES[s.code][2](s))}</p></details>` : "");
+function pourquoi(u, v, ouvert) {
+  if (!u || !v || NOTES[u.code] || NOTES[v.code] || u.classe < 0 || v.classe < 0 || !(v.q < .95 * u.q)) return "";
+  const cause = CAUSES[u.code + ">" + v.code], n = v.sous, souvent = n == null ? "" : ` Depuis ${D.annees[0]}, cela arrive ${n < 1 ? "moins d'un jour" : pluriel(n, "jour")} sur 100.`, h = Math.abs(Date.parse(u.t) - Date.parse(v.t)) / HEURE;
+  const texte = cause ? cause + souvent : n >= 20 ? `C'est courant ici.${souvent} En général, une partie de l'eau est prise entre les deux (centrale électrique, canal, arrosage), retenue par un barrage ou perdue dans le sol.` : `Une hausse met des heures, parfois des jours, à descendre la rivière : elle est peut-être passée en amont sans être encore arrivée en aval. Un barrage ou un canal peut aussi retenir de l'eau entre les deux.${souvent}`;
+  return `<details class="pourquoi"${ouvert ? " open" : ""}><summary>Pourquoi moins d'eau à ${html(v.ou)} qu'à ${html(u.ou)} ?</summary><p>${html(v.ou)} est plus en aval, mais il y passe ${debit(v.q)} m³/s, contre ${debit(u.q)} à ${html(u.ou)}. ${texte}${h > 2 ? " Les deux mesures n'ont pas été faites à la même heure." : ""}</p></details>`;
+}
 function pageRiviere(r) {
+  const P = r.s.slice(1).map((i, k) => [S[r.s[k]], S[i]]).filter(([u, v]) => pourquoi(u, v)), N = r.s.map((i) => S[i]).filter((s) => NOTES[s.code]), seul = P.length + N.length === 1;
   $("panneau").innerHTML = `<p class="fil"><button type="button" class="lien" data-h="">France</button></p><h2 tabindex="-1">${html(nomRiviere(r))}</h2><p class="sous-titre">${pluriel(r.s.length, "station")} de mesure${r.s.length > 1 ? ", de la source vers la mer" : ""}. Choisissez une station pour voir sa courbe.</p>`
-    + `<div style="margin-top:14px">${r.s.length > 1 ? '<span class="sens">amont ↓</span>' : ""}<ul class="liste${r.s.length > 1 ? " descente" : ""}">${r.s.map((i) => ligne(S[i])).join("")}</ul>${r.s.length > 1 ? '<span class="sens">aval</span>' : ""}</div>`; relier();
+    + `<div style="margin-top:14px">${r.s.length > 1 ? '<span class="sens">amont ↓</span>' : ""}<ul class="liste${r.s.length > 1 ? " descente" : ""}">${r.s.map((i) => ligne(S[i])).join("")}</ul>${r.s.length > 1 ? '<span class="sens">aval</span>' : ""}</div>` + N.map((s) => note(s, seul)).join("") + P.map(([u, v]) => pourquoi(u, v, seul)).join(""); relier();
 }
 async function pageStation(s, r) {
   const t = s.t ? Date.parse(s.t) : null, k = r.s.indexOf(s.i), am = S[r.s[k - 1]], av = S[r.s[k + 1]], ev = s.ev24, vieux = s.classe < 0;
   $("panneau").innerHTML = `<p class="fil"><button type="button" class="lien" data-h="">France</button> › <button type="button" class="lien" data-h="r=${r.code}">${html(nomRiviere(r))}</button></p><h2 tabindex="-1">${html(s.nom)} à ${html(s.ou)}</h2><p class="sous-titre">${[s.lieu, s.dep, `reçoit l'eau de ${nb(s.surface, 0)} km²`].filter(Boolean).map(html).join(" · ")}</p>`
     + (t ? `<dl class="tuiles"><div style="--c:${COULEUR(s.classe)}"><dt>${vieux ? "Dernier débit mesuré" : "Débit mesuré"}</dt><dd>${debit(s.q)}<small>m³/s</small><span class="sous">${quand(t)}<br>soit ${litres(s.q)}</span></dd></div><div><dt>D'habitude à cette période</dt><dd>${debit(s.habituel)}<small>m³/s</small></dd></div><div><dt>Depuis 24 heures</dt><dd>${ev == null ? "–" : (ev > 0 ? "+" : ev < 0 ? "−" : "") + nb(Math.abs(ev), 0) + "\u00a0%"}</dd></div></dl>` : "") + '<div id="suite"><p class="attente">Chargement de la courbe…</p></div>'
-    + (am || av ? `<div class="voisines">${am ? `<button type="button" class="lien" data-h="s=${am.code}">← En amont : ${html(am.ou)}</button>` : ""}${av ? `<button type="button" class="lien" data-h="s=${av.code}">En aval : ${html(av.ou)}\u00a0→</button>` : ""}</div>` : ""); relier();
+    + (am || av ? `<div class="voisines">${am ? `<button type="button" class="lien" data-h="s=${am.code}">← En amont : ${html(am.ou)}</button>` : ""}${av ? `<button type="button" class="lien" data-h="s=${av.code}">En aval : ${html(av.ou)}\u00a0→</button>` : ""}</div>` : "") + note(s, true) + pourquoi(am, s, true) + pourquoi(s, av); relier();
   let F; try { F = await fiche(s.code); await Promise.resolve(window.Chart || script()); } catch (e) { if (choix.s === s.code) $("suite").innerHTML = '<p class="attente">La courbe n\'a pas pu être chargée. Rechargez la page.</p>'; return; }
   if (choix.s !== s.code) return; retour = { s, F, P: D.prevision && F.prev ? F.prev : null }; suite();
 }
