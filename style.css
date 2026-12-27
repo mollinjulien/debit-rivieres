@@ -62,7 +62,7 @@ h1 em { font-style: normal; background: linear-gradient(transparent 62%, var(--e
 .legende button:hover { background: var(--wash); } .legende button[aria-pressed="true"] { border-color: var(--ink); background: var(--wash); font-weight: 700; }
 .legende span { color: var(--muted); font-variant-numeric: tabular-nums; }
 .rond { flex: none; display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
-.rond.vide { background: none; border: 2px solid var(--muted); }
+.rond.vide { background: none; border: 2px solid var(--muted); } .rond.vieux { border-style: dotted; }
 
 .panneau { min-height: 440px; padding: clamp(18px, 2vw, 28px); border: 1px solid var(--border); border-radius: var(--rayon); background: var(--surface); box-shadow: var(--ombre); }
 .attente { color: var(--muted); }
