@@ -94,30 +94,39 @@ function montrees(zoom) {
   });
   return (paliers[z] = vues);
 }
-/* villes et barrages : les plus grands d'abord, puis de plus en plus petits en zoomant */
-let reperes = null; const villes = new Map(), barrages = new Map();
-const Barrage = L.CircleMarker.extend({      // petit mur de barrage : un trapèze ; zone de clic réduite, pour ne pas gêner celui de la rivière
-  _updatePath() { const l = this, r = l._renderer, p = l._point, k = l._radius; if (!r._drawing || l._empty()) return; const c = r._ctx; c.beginPath(); c.moveTo(p.x - k * .5, p.y - k); c.lineTo(p.x + k * .5, p.y - k); c.lineTo(p.x + k * 1.25, p.y + k); c.lineTo(p.x - k * 1.25, p.y + k); c.closePath(); r._fillStroke(c, l); },
-  _containsPoint(p) { return p.distanceTo(this._point) <= this._radius + 2; }
+/* quelques villes pour se repérer, espacées partout pareil ; les barrages, petits et pâles, seulement de tout près : ils expliquent pourquoi il passe moins d'eau en aval */
+let reperes = null; const villes = new Map(), barrages = new Map(), semis = {};
+const Barrage = L.CircleMarker.extend({      // un crochet en travers de la rivière, ouvert vers l'amont ; zone de clic réduite, pour ne pas gêner celui de la rivière
+  _updatePath() {
+    const l = this, r = l._renderer, p = l._point, k = l._radius, t = l.options.sens * Math.PI / 180, x = Math.cos(t), y = Math.sin(t); if (!r._drawing || l._empty()) return; const c = r._ctx;
+    c.save(); c.lineCap = "round"; c.lineJoin = "round"; c.beginPath(); c.moveTo(p.x - y * k - x * k * .7, p.y + x * k - y * k * .7); c.lineTo(p.x - y * k, p.y + x * k); c.lineTo(p.x + y * k, p.y - x * k); c.lineTo(p.x + y * k - x * k * .7, p.y - x * k - y * k * .7);
+    c.strokeStyle = l.options.fond; c.lineWidth = 4; c.stroke(); c.strokeStyle = l.options.color; c.lineWidth = 1.8; c.stroke(); c.restore();
+  },
+  _containsPoint(p) { return p.distanceTo(this._point) <= this._radius + 1; }
 });
-const styleBarrage = () => ({ color: css("--anneau"), weight: 1, fillColor: css("--barrage"), fillOpacity: 1 });
+const styleBarrage = () => ({ color: css("--barrage"), fond: css("--terre") });
 const taille = (b) => ({ h: `${nb(b[3], b[3] < 10 ? 1 : 0)} m de haut`, c: `chute d'eau de ${nb(b[3], b[3] < 10 ? 1 : 0)} m`, m: `${nb(b[3], 0)} m ou plus` })[b[4]] || "hauteur non indiquée";
 async function chargerReperes() { try { reperes = await json("data/reperes.json"); } catch (e) { return; } placer(); }
+function noms(zoom) {      // les villes d'un zoom, les mêmes où que soit la carte : de la plus peuplée à la moins peuplée, chacune loin des précédentes
+  const z = Math.round(zoom * 2) / 2; if (semis[z]) return semis[z]; const pop = z < 7 ? 100 : z < 8 ? 30 : z < 9 ? 10 : z < 10 ? 5 : 3, pris = [];
+  for (const v of reperes.villes) { if (v[3] < pop) break; const p = carte.project([v[2], v[1]], z); if (!pris.some((q) => ((p.x - q.p.x) / 170) ** 2 + ((p.y - q.p.y) / 120) ** 2 < 1)) pris.push({ p, v }); }
+  return (semis[z] = pris.map((q) => q.v));
+}
 function placer() {
   if (!reperes) return; const z = carte.getZoom(), vue = carte.getBounds().pad(.15), dedans = (b) => vue.contains([b[2], b[1]]), z0 = carte.getMinZoom() + .25;
-  const haut = z < Math.max(6, z0 + .6) ? 1e9 : z < 7 ? 70 : z < 8 ? 40 : z < 9 ? 20 : z < 10 ? 10 : z < 10.75 ? 4 : 0, k = 3 + Math.min(1, Math.max(0, z - 7) / 3) * 1.6, B = new Set(reperes.barrages.filter((b) => b[3] >= haut && dedans(b)));
+  const haut = z < 10 ? 1e9 : z < 10.5 ? 20 : z < 11 ? 10 : 0, k = 6.5 + Math.max(0, z - 10), B = new Set(reperes.barrages.filter((b) => b[3] >= haut && dedans(b)));
   barrages.forEach((m, b) => { if (!B.has(b)) { m.remove(); barrages.delete(b); } }); let neuf = false;
   B.forEach((b) => {
-    const r = k * (b[3] >= 40 ? 1.35 : b[3] >= 15 ? 1.15 : 1); let m = barrages.get(b); if (m) return void m.setRadius(r); neuf = true;
-    m = new Barrage([b[2], b[1]], { ...styleBarrage(), radius: r, bubblingMouseEvents: false }); m.on("mouseover", () => { surStation = true; }); m.on("mouseout", () => { surStation = false; });
+    let m = barrages.get(b); if (m) return void m.setRadius(k); neuf = true;
+    m = new Barrage([b[2], b[1]], { ...styleBarrage(), sens: b[6], radius: k, bubblingMouseEvents: false }); m.on("mouseover", () => { surStation = true; }); m.on("mouseout", () => { surStation = false; });
     m.bindTooltip(`<b>${html(b[0] || "Barrage")}</b>${/barrage/i.test(b[0]) || !b[0] ? "" : "barrage, "}${taille(b)}${b[5] ? " · " + html(b[5]) : ""}`, { direction: "top", offset: [0, -6] }).addTo(carte); barrages.set(b, m);
   });
   if (neuf) devant();
-  const pop = z < z0 + .5 ? 1e9 : z < 6 ? 200 : z < 7 ? 100 : z < 8 ? 45 : z < 9 ? 20 : z < 10 ? 9 : z < 10.75 ? 5 : 3, V = new Map(), pris = [], ronds = S.filter((s) => couche[s.code].options.interactive && vue.contains([s.lat, s.lon])).map((s) => { const p = carte.latLngToContainerPoint([s.lat, s.lon]); return [p.x, p.y, couche[s.code].options.radius]; });
-  for (const v of reperes.villes) {      // de la plus peuplée à la moins peuplée ; un nom qui en toucherait un autre n'est pas écrit, et il s'écarte un peu s'il cache une station
-    if (v[3] < pop) break; if (!dedans(v)) continue; const p = carte.latLngToContainerPoint([v[2], v[1]]), l = v[0].length * 3.6 + 5, gene = (y) => (pris.some((q) => Math.abs(p.x - q[0]) < l + q[2] && Math.abs(y - q[1]) < 19) ? 9 : 0) + ronds.some((q) => Math.abs(p.x - q[0]) < l + q[2] - 4 && Math.abs(y - q[1]) < 6 + q[2]);
-    const [g, dy] = [0, -14, 14, -23, 23].map((d) => [gene(p.y + d), d]).reduce((a, b) => (b[0] < a[0] ? b : a)); if (g >= 9) continue; pris.push([p.x, p.y + dy, l]); V.set(v, dy);
-  }
+  const V = new Map(), ronds = S.filter((s) => couche[s.code].options.interactive && vue.contains([s.lat, s.lon])).map((s) => { const p = carte.latLngToContainerPoint([s.lat, s.lon]); return [p.x, p.y, couche[s.code].options.radius]; }).concat([...B].map((b) => { const p = carte.latLngToContainerPoint([b[2], b[1]]); return [p.x, p.y, k]; }));
+  if (z >= z0 + .5) noms(z).filter(dedans).forEach((v) => {      // un nom s'écarte un peu s'il cache une station ou un barrage
+    const p = carte.latLngToContainerPoint([v[2], v[1]]), l = v[0].length * 3.6 + 5, gene = (y) => ronds.filter((q) => Math.abs(p.x - q[0]) < l + q[2] - 4 && Math.abs(y - q[1]) < 6 + q[2]).length;
+    V.set(v, [0, -14, 14, -23, 23].map((d) => [gene(p.y + d), d]).reduce((a, b) => (b[0] < a[0] ? b : a))[1]);
+  });
   villes.forEach((m, v) => { if (!V.has(v)) { m.remove(); villes.delete(v); } });
   V.forEach((dy, v) => { if (!villes.has(v)) villes.set(v, L.marker([v[2], v[1]], { pane: "villes", interactive: false, keyboard: false, icon: L.divIcon({ className: "ville" + (v[3] >= 100 ? " grande" : ""), html: `<span>${html(v[0])}</span>`, iconSize: [0, 0] }) }).addTo(carte)); villes.get(v).getElement().firstChild.style.top = dy + "px"; });
 }
@@ -154,7 +163,7 @@ function peindre() {
 }
 function legende() {
   const n = (c) => S.filter((s) => s.classe === c).length, d = date(Date.parse(D.jour + "T12:00Z"), { day: "numeric", month: "long" });
-  $("legende").innerHTML = `<p>Zoomez pour voir plus de stations, les villes et les barrages (<svg class="mur" viewBox="0 0 12 10" width="12" height="10" aria-hidden="true"><path d="M4 .500h4L11.500 9.500H.500z"/></svg>). Couleur des stations : débit d'aujourd'hui comparé à d'habitude autour du ${d}, depuis ${D.annees[0]}</p>` + [0, 1, 2, 3, 4, -2, -1].filter((c) => n(c)).map((c) => `<button type="button" data-c="${c}" aria-pressed="false"><i class="${ROND(c)}" style="--c:${COULEUR(c)}"></i>${c === -1 ? "sans relevé récent" : c < 0 ? "pas de comparaison" : CLASSES[c]} <span>${n(c)}</span></button>`).join("");
+  $("legende").innerHTML = `<p>Zoomez pour voir plus de stations et, de tout près, les barrages <svg class="mur" viewBox="0 0 22 12" width="22" height="12" aria-hidden="true"><path class="eau" d="M1 6h20"/><path d="M8.500 1.200H13v9.600H8.500"/></svg>. Couleur des stations : débit d'aujourd'hui comparé à d'habitude autour du ${d}, depuis ${D.annees[0]}</p>` + [0, 1, 2, 3, 4, -2, -1].filter((c) => n(c)).map((c) => `<button type="button" data-c="${c}" aria-pressed="false"><i class="${ROND(c)}" style="--c:${COULEUR(c)}"></i>${c === -1 ? "sans relevé récent" : c < 0 ? "pas de comparaison" : CLASSES[c]} <span>${n(c)}</span></button>`).join("");
   $("legende").querySelectorAll("button").forEach((b) => { b.onclick = () => { const c = +b.dataset.c; filtre = filtre === c ? null : c; $("legende").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", filtre === +x.dataset.c)); peindre(); }; });
 }
 
