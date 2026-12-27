@@ -1,0 +1,187 @@
+"use strict";
+const $ = (id) => document.getElementById(id);
+const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname), EXEMPLE = LOCAL && new URLSearchParams(location.search).has("exemple");
+const CLASSES = ["très bas", "bas", "normal", "haut", "très haut"], COULEUR = (c) => (c < 0 ? "var(--muted)" : `var(--c${c})`);
+const JOUR = 864e5, HEURE = 36e5, TZ = "Europe/Paris";
+let D, S, R, carte, couche = {}, traces = {}, filtre = null, choix = { r: null, s: null }, graph = null, periode = 30, retour = null, etiquette = null;
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const lire = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, garder = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sans effet */ } };
+const html = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const simple = (s) => s.toLowerCase().replace(/œ/g, "oe").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+
+/* ------------------------------------------------------------ nombres et dates (toujours en heure de Paris) */
+const nf = {}, nb = (x, d) => (nf[d] = nf[d] || new Intl.NumberFormat("fr-FR", { maximumFractionDigits: d })).format(x).replace(/\u202f/g, "\u00a0");
+const debit = (q) => (q == null ? "–" : nb(q, q >= 100 ? 0 : q >= 10 ? 1 : q >= 1 ? 2 : 3));
+const litres = (q) => `${nb(q * 1000, 0)} litres par seconde`;
+const df = {}, date = (t, o) => { const k = JSON.stringify(o); return (df[k] = df[k] || new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, ...o })).format(t); };
+const heure = (t) => date(t, { hour: "numeric", minute: "2-digit", hourCycle: "h23" }).replace(/^0(\d)/, "$1").replace(":", " h ");
+const jourLong = (t) => date(t, { weekday: "long", day: "numeric", month: "long" }), jourCourt = (t) => date(t, { weekday: "short", day: "numeric" }), jourMois = (t) => date(t, { day: "numeric", month: "short" });
+const quand = (t) => { const j = date(t, { day: "numeric", month: "numeric" }), n = Date.parse(D.mesure); return `${j === date(n, { day: "numeric", month: "numeric" }) ? "le " + date(t, { day: "numeric", month: "long" }) : "le " + jourLong(t)} à ${heure(t)}`; };
+const decalage = (t) => { const p = date(t, { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).match(/\d+/g).map(Number); return Date.UTC(p[2], p[1] - 1, p[0], p[3], p[4]) - Math.floor(t / 6e4) * 6e4; };
+const minuit = (t) => { const o = decalage(t), m = Math.floor((t + o) / JOUR) * JOUR - o; return m + o - decalage(m); };      // début du jour à Paris, changements d'heure compris
+
+/* ------------------------------------------------------------ démarrage */
+async function json(u) { const r = await fetch(u, { cache: "no-cache" }); if (!r.ok) throw new Error(u + " : " + r.status); return r.json(); }
+async function depart() {
+  theme(lire("theme_rivieres") || "light");
+  $("theme").onclick = () => { const n = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; garder("theme_rivieres", n); theme(n); };
+  $("exemple").hidden = !EXEMPLE;
+  try { D = await json(EXEMPLE ? "data_exemple/carte.json" : "data/carte.json"); } catch (e) { $("panneau").innerHTML = '<p class="attente">Les débits ne sont pas disponibles pour le moment. Réessayez dans quelques minutes.</p>'; return; }
+  S = D.stations.map((l) => Object.fromEntries(D.champs.map((c, i) => [c, l[i]]))); R = D.rivieres; S.forEach((s, i) => { s.i = i; s.nom = R[s.riviere].nom; }); Object.entries(R).forEach(([c, r]) => { r.code = c; });
+  const vus = {}; Object.values(R).forEach((r) => { (vus[r.nom.toLowerCase()] = vus[r.nom.toLowerCase()] || []).push(r); });      // deux rivières du même nom (l'Orne…) : on ajoute le département
+  Object.values(vus).filter((l) => l.length > 1).forEach((l) => l.forEach((r) => { r.ou = S[r.s[r.s.length - 1]].dep; }));
+  $("surtitre").textContent = `Débits mesurés jusqu'au ${jourLong(Date.parse(D.mesure))}, ${heure(Date.parse(D.mesure))}`;
+  faireCarte(); legende(); recherche(); lireAide(); window.addEventListener("hashchange", suivre); suivre(true);
+}
+function theme(n) { document.documentElement.dataset.theme = n; $("theme").setAttribute("aria-pressed", n === "dark"); if (carte) { peindre(); if (fond.pays) fond.pays.setStyle(stylePays()); } if (graph) dessiner(); }
+const nomRiviere = (r) => r.nom + (r.ou ? ` (${r.ou})` : ""), pluriel = (n, m) => `${nb(n, 0)} ${m}${n > 1 ? "s" : ""}`;
+
+/* ------------------------------------------------------------ carte */
+const fond = {};
+const stylePays = () => ({ color: css("--terre-bord"), weight: 1, fillColor: css("--terre"), fillOpacity: 1 });
+function faireCarte() {
+  carte = L.map("carte", { zoomSnap: .25, zoomDelta: .75, wheelPxPerZoomLevel: 110, attributionControl: false, zoomControl: false, preferCanvas: true, renderer: L.canvas({ tolerance: 7, padding: .4 }), maxZoom: 11.5, fadeAnimation: false });
+  L.control.zoom({ position: "topleft", zoomInTitle: "Zoomer", zoomOutTitle: "Dézoomer" }).addTo(carte);
+  const b = L.latLngBounds(S.map((s) => [s.lat, s.lon])); france(b, false); carte.setMinZoom(carte.getZoom() - .25); carte.setMaxBounds(b.pad(.35));
+  $("france").onclick = () => { location.hash = ""; france(b, true); };
+  /* téléphone : tant que toute la France est visible, un doigt fait défiler la page ; une fois zoomé, il déplace la carte */
+  const z0 = carte.getZoom(), tactile = matchMedia("(pointer: coarse)").matches, glisse = () => { const z = carte.getZoom() > z0 + .1; $("france").hidden = !z && !choix.r; if (tactile) carte.dragging[z ? "enable" : "disable"](); };
+  carte.on("zoomend", () => { glisse(); peindre(); }); glisse(); carte.on("tooltipopen", (e) => { etiquette = e.tooltip; });
+  [...S].sort((a, b2) => Math.abs(a.classe - 2) * (a.classe >= 0) - Math.abs(b2.classe - 2) * (b2.classe >= 0) || b2.moyen - a.moyen).forEach((s) => {
+    const m = L.circleMarker([s.lat, s.lon], { bubblingMouseEvents: false }); couche[s.code] = m; m.on("click", () => { location.hash = "s=" + s.code; });
+    m.bindTooltip(() => `<b>${html(s.nom)} à ${html(s.ou)}</b>${s.classe < 0 ? "pas de relevé récent" : `${debit(s.q)} m³/s, ${CLASSES[s.classe]} pour la saison`}`, { direction: "top", offset: [0, -6] }); m.addTo(carte);
+  });
+  peindre(); tracer();
+  new ResizeObserver(() => carte.invalidateSize({ pan: false })).observe($("carte"));
+}
+function france(b, anime) { carte.fitBounds(b, { padding: [14, 14], animate: anime }); }
+async function tracer() {      // contour de la France et cours d'eau
+  if (!D.trace) return;
+  let T; try { T = await json("data/cours_eau.json"); } catch (e) { return; }
+  const pts = (l) => { let x = 0, y = 0; const o = []; for (let i = 0; i < l.length; i += 2) { x += l[i]; y += l[i + 1]; o.push([y / 1e4, x / 1e4]); } return o; };      // écarts en 1/10 000 de degré
+  fond.pays = L.polygon(T.pays.map(pts), { ...stylePays(), interactive: false, smoothFactor: .6 }).addTo(carte);
+  fond.autres = L.featureGroup(T.autres.map(([nom, l]) => L.polyline(l.map(pts), { smoothFactor: 1, bubblingMouseEvents: false }).bindTooltip(`<b>${html(nom)}</b>pas de station suivie`, { sticky: true, direction: "top", offset: [0, -6] }))).addTo(carte);      // rivières sans station : dessinées en pâle, avec leur nom
+  Object.entries(T.rivieres).forEach(([c, l]) => { if (!R[c]) return; const p = L.polyline(l.map(pts), { smoothFactor: .8, bubblingMouseEvents: false }).addTo(carte); traces[c] = p; p.on("click", () => { location.hash = "r=" + c; }); p.bindTooltip(`<b>${html(nomRiviere(R[c]))}</b>${pluriel(R[c].s.length, "station")}`, { sticky: true, direction: "top", offset: [0, -6] }); });
+  Object.values(couche).forEach((m) => m.bringToFront()); peindre(); if (choix.r) cadrer(R[choix.r]);
+}
+function peindre() {
+  if (!carte) return; const zoom = carte.getZoom(), z = Math.max(0, zoom - 5.5), petit = zoom < 5.3 ? .68 : 1, an = css("--anneau"), enc = css("--ink");
+  if (fond.autres) fond.autres.setStyle({ color: css("--riviere-fond"), weight: .7 + .25 * z });
+  Object.entries(traces).forEach(([c, p]) => { const m = Math.max(...R[c].s.map((i) => S[i].moyen)), on = c === choix.r; p.setStyle({ color: css(on ? "--eau" : "--riviere"), weight: (on ? 2.2 : .9) + Math.log10(1 + m) * .75 + .35 * z, opacity: choix.r && !on ? .55 : 1 }); });
+  S.forEach((s) => {
+    const sel = s.code === choix.s, mien = !choix.r || s.riviere === choix.r, ok = (filtre == null || s.classe === filtre) && mien, vide = s.classe < 0;
+    couche[s.code].setStyle({ radius: (2.6 + 1.25 * Math.log10(1 + s.moyen)) * petit * (1 + .09 * z) * (sel ? 1.35 : choix.r && mien ? 1.15 : 1), color: sel ? enc : vide ? css("--muted") : an, weight: sel ? 3 : vide ? 1.5 : petit, opacity: ok || sel ? 1 : 0, fillColor: vide ? an : css("--c" + s.classe), fillOpacity: ok || sel ? 1 : .14 });
+    if (sel) couche[s.code].bringToFront();
+  });
+}
+function legende() {
+  const n = (c) => S.filter((s) => s.classe === c).length, d = date(Date.parse(D.jour + "T12:00Z"), { day: "numeric", month: "long" });
+  $("legende").innerHTML = `<p>Débit d'aujourd'hui comparé à d'habitude autour du ${d}, depuis ${D.annees[0]}</p>` + [0, 1, 2, 3, 4, -1].filter((c) => n(c)).map((c) => `<button type="button" data-c="${c}" aria-pressed="false"><i class="rond${c < 0 ? " vide" : ""}" style="--c:${COULEUR(c)}"></i>${c < 0 ? "sans relevé récent" : CLASSES[c]} <span>${n(c)}</span></button>`).join("");
+  $("legende").querySelectorAll("button").forEach((b) => { b.onclick = () => { const c = +b.dataset.c; filtre = filtre === c ? null : c; $("legende").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", filtre === +x.dataset.c)); peindre(); }; });
+}
+
+/* ------------------------------------------------------------ recherche */
+function recherche() {
+  const I = [...Object.values(R).map((r) => ({ h: "r=" + r.code, t: nomRiviere(r), d: pluriel(r.s.length, "station"), k: simple(r.nom).replace(/^(l|le|la|les) /, ""), w: 1e4 + r.s.length * 100 + Math.max(...r.s.map((i) => S[i].moyen)) })), ...S.map((s) => ({ h: "s=" + s.code, t: s.ou, d: s.nom, c: s.classe, k: simple(s.ou), k2: simple(`${s.commune} ${s.dep} ${s.nom} ${s.lieu}`), w: s.moyen }))];
+  const ch = $("cherche"), ul = $("trouve"); let L2 = [], a = 0;
+  const fermer = () => { ul.hidden = true; ch.setAttribute("aria-expanded", "false"); ch.removeAttribute("aria-activedescendant"); };
+  const aller = (x) => { if (!x) return; fermer(); ch.value = ""; ch.blur(); location.hash = x.h; };
+  const montrer = () => {
+    const q = simple(ch.value).replace(/^(l|le|la|les) (?=.)/, ""); if (!q) return fermer(); const m = q.split(" ");
+    L2 = I.map((x) => { const tout = `${x.k} ${x.k2 || ""}`; return { x, n: x.k === q ? 4 : x.k.startsWith(q) ? 3 : (" " + x.k).includes(" " + q) ? 2 : m.every((v) => (" " + tout).includes(" " + v)) ? 1 : 0 }; }).filter((o) => o.n).sort((p, r) => r.n - p.n || r.x.w - p.x.w).slice(0, 12).map((o) => o.x); a = 0;
+    ul.innerHTML = L2.length ? L2.map((x, i) => `<li role="option" id="o${i}" aria-selected="${i === 0}" data-i="${i}">${x.h[0] === "r" ? '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M2 9c3.500-3 6.500-3 10 0s6.500 3 10 0M2 16c3.500-3 6.500-3 10 0s6.500 3 10 0" fill="none" stroke="var(--eau)" stroke-width="2.400" stroke-linecap="round"/></svg>' : `<i class="rond${x.c < 0 ? " vide" : ""}" style="--c:${COULEUR(x.c)}"></i>`}<span>${html(x.t)}</span><small>${html(x.d)}</small></li>`).join("") : '<li class="rien">Aucune rivière ni ville trouvée</li>';
+    ul.hidden = false; ch.setAttribute("aria-expanded", "true"); if (L2.length) ch.setAttribute("aria-activedescendant", "o0");
+  };
+  ch.oninput = montrer; ch.onfocus = montrer; ch.onblur = () => setTimeout(fermer, 150); ul.onmousedown = (e) => { e.preventDefault(); const li = e.target.closest("[data-i]"); if (li) aller(L2[+li.dataset.i]); };
+  ch.onkeydown = (e) => {
+    if (e.key === "Escape") return fermer(); if (e.key === "Enter") { e.preventDefault(); return aller(L2[a]); } if (!["ArrowDown", "ArrowUp"].includes(e.key) || !L2.length) return; e.preventDefault(); a = (a + (e.key === "ArrowDown" ? 1 : -1) + L2.length) % L2.length;
+    ul.querySelectorAll("[data-i]").forEach((li, i) => { li.setAttribute("aria-selected", i === a); if (i === a) { li.scrollIntoView({ block: "nearest" }); ch.setAttribute("aria-activedescendant", li.id); } });
+  };
+}
+
+/* ------------------------------------------------------------ navigation */
+async function suivre(debut) {
+  const h = decodeURIComponent(location.hash.slice(1)), v = h.slice(2), s = h.startsWith("s=") ? S.find((x) => x.code === v) : null, r = s ? R[s.riviere] : h.startsWith("r=") ? R[v] : null;
+  if (etiquette) { carte.closeTooltip(etiquette); etiquette = null; }
+  const avant = choix.r; choix = { r: r ? r.code : null, s: s ? s.code : null }; if (graph) { graph.destroy(); graph = null; }
+  if (filtre != null && r) { filtre = null; $("legende").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", "false")); }
+  if (s) { if (debut === true || !carte.getBounds().pad(-.08).contains([s.lat, s.lon]) || avant !== choix.r) cadrer(r); } else if (r) cadrer(r);
+  $("france").hidden = !choix.r && carte.getZoom() <= carte.getMinZoom() + .35; peindre();
+  if (s) await pageStation(s, r); else if (r) pageRiviere(r); else pageFrance();
+  if (debut !== true) { const t = $("panneau").querySelector("h2"); if (t) t.focus({ preventScroll: true }); if (matchMedia("(max-width: 940px)").matches && r) $("panneau").scrollIntoView({ behavior: "smooth", block: "start" }); }
+}
+function cadrer(r) { const b = L.latLngBounds(r.s.map((i) => [S[i].lat, S[i].lon])); if (traces[r.code]) b.extend(traces[r.code].getBounds()); carte.fitBounds(b.pad(.12), { maxZoom: 9, padding: [24, 24], animate: true }); }
+const ligne = (s, sous) => `<li><button type="button" data-h="s=${s.code}"><i class="rond${s.classe < 0 ? " vide" : ""}" style="--c:${COULEUR(s.classe)}"></i><span><b>${html(sous ? s.nom + " à " + s.ou : s.ou)}</b><small>${s.classe < 0 ? (s.t ? "dernier relevé " + quand(Date.parse(s.t)) : "aucun relevé depuis un mois") : CLASSES[s.classe] + " pour la saison"}</small></span><span class="val">${debit(s.q)} m³/s<small>d'habitude ${debit(s.habituel)}</small></span></button></li>`;
+const relier = () => $("panneau").querySelectorAll("[data-h]").forEach((b) => { b.onclick = () => { location.hash = b.dataset.h; }; });
+
+function pageFrance() {
+  const V = S.filter((s) => s.classe >= 0), n = [0, 1, 2, 3, 4].map((c) => V.filter((s) => s.classe === c).length), bas = n[0] + n[1], haut = n[3] + n[4], sur10 = (x) => Math.round(10 * x / V.length), dit = (x) => (sur10(x) < 1 ? "moins d'une sur dix" : sur10(x) === 1 ? "une sur dix" : `${sur10(x)} sur 10`);
+  const grandes = Object.values(R).map((r) => S[[...r.s].sort((a, b) => S[b].moyen - S[a].moyen).find((i) => S[i].classe >= 0) ?? r.s[0]]).sort((a, b) => b.moyen - a.moyen).slice(0, 8), hautes = V.filter((s) => s.classe >= 3 && s.habituel > 0).sort((a, b) => b.q / b.habituel - a.q / a.habituel).slice(0, 5);
+  $("panneau").innerHTML = `<h2 tabindex="-1">La France aujourd'hui</h2><p class="sous-titre">Sur ${nb(V.length, 0)} stations de mesure, ${dit(bas)} ont moins d'eau que d'habitude à cette période, ${dit(haut)} en ont plus.</p><div class="bandes" role="img" aria-label="${n.map((x, c) => `${CLASSES[c]} : ${x}`).join(", ")}">${n.map((x, c) => (x ? `<i style="--c:var(--c${c});flex:${x}" title="${CLASSES[c]} : ${x}"></i>` : "")).join("")}</div>`
+    + `<h3>Les plus gros débits, rivière par rivière</h3><ul class="liste">${grandes.map((s) => ligne(s, true)).join("")}</ul>` + (hautes.length ? `<h3>Les plus hautes par rapport à d'habitude</h3><ul class="liste">${hautes.map((s) => ligne(s, true)).join("")}</ul>` : ""); relier();
+}
+function pageRiviere(r) {
+  $("panneau").innerHTML = `<p class="fil"><button type="button" class="lien" data-h="">France</button></p><h2 tabindex="-1">${html(nomRiviere(r))}</h2><p class="sous-titre">${pluriel(r.s.length, "station")} de mesure${r.s.length > 1 ? ", de la source vers la mer" : ""}. Choisissez une station pour voir sa courbe.</p>`
+    + `<div style="margin-top:14px">${r.s.length > 1 ? '<span class="sens">amont ↓</span>' : ""}<ul class="liste${r.s.length > 1 ? " descente" : ""}">${r.s.map((i) => ligne(S[i])).join("")}</ul>${r.s.length > 1 ? '<span class="sens">aval</span>' : ""}</div>`; relier();
+}
+async function pageStation(s, r) {
+  const t = s.t ? Date.parse(s.t) : null, k = r.s.indexOf(s.i), am = S[r.s[k - 1]], av = S[r.s[k + 1]], ev = s.ev24, vieux = s.classe < 0;
+  $("panneau").innerHTML = `<p class="fil"><button type="button" class="lien" data-h="">France</button> › <button type="button" class="lien" data-h="r=${r.code}">${html(nomRiviere(r))}</button></p><h2 tabindex="-1">${html(s.nom)} à ${html(s.ou)}</h2><p class="sous-titre">${[s.lieu, s.dep, `reçoit l'eau de ${nb(s.surface, 0)} km²`].filter(Boolean).map(html).join(" · ")}</p>`
+    + (t ? `<dl class="tuiles"><div style="--c:${COULEUR(s.classe)}"><dt>${vieux ? "Dernier débit mesuré" : "Débit mesuré"}</dt><dd>${debit(s.q)}<small>m³/s</small><span class="sous">${quand(t)}<br>soit ${litres(s.q)}</span></dd></div><div><dt>D'habitude à cette période</dt><dd>${debit(s.habituel)}<small>m³/s</small></dd></div><div><dt>Depuis 24 heures</dt><dd>${ev == null ? "–" : (ev > 0 ? "+" : ev < 0 ? "−" : "") + nb(Math.abs(ev), 0) + "\u00a0%"}</dd></div></dl>` : "") + '<div id="suite"><p class="attente">Chargement de la courbe…</p></div>'
+    + (am || av ? `<div class="voisines">${am ? `<button type="button" class="lien" data-h="s=${am.code}">← En amont : ${html(am.ou)}</button>` : ""}${av ? `<button type="button" class="lien" data-h="s=${av.code}">En aval : ${html(av.ou)}\u00a0→</button>` : ""}</div>` : ""); relier();
+  let F; try { F = await fiche(s.code); await Promise.resolve(window.Chart || script()); } catch (e) { if (choix.s === s.code) $("suite").innerHTML = '<p class="attente">La courbe n\'a pas pu être chargée. Rechargez la page.</p>'; return; }
+  if (choix.s !== s.code) return; retour = { s, F, P: D.prevision && F.prev ? F.prev : null }; suite();
+}
+async function fiche(c) { if (EXEMPLE) { try { return await json(`data_exemple/stations/${c}.json`); } catch (e) { /* sans effet */ } } return json(`data/stations/${c}.json`); }
+const script = () => new Promise((ok, ko) => { const e = document.createElement("script"); e.src = "https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"; e.integrity = "sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw=="; e.crossOrigin = "anonymous"; e.onload = ok; e.onerror = ko; document.head.append(e); });
+
+/* ------------------------------------------------------------ courbe d'une station */
+function suite() {
+  const { s, F, P } = retour, d = date(Date.parse(D.jour + "T12:00Z"), { day: "numeric", month: "long" }), mes = F.q.some((x) => x != null);
+  const phrase = s.classe < 0 ? "" : `<p class="etat"><i class="rond" style="--c:${COULEUR(s.classe)}"></i><span><b>${CLASSES[s.classe][0].toUpperCase() + CLASSES[s.classe].slice(1)} pour la saison.</b> ${F.part >= 50 ? `Plus d'eau que ${F.part} jours sur 100` : `Moins d'eau que ${100 - F.part} jours sur 100`} autour du ${d}, depuis ${D.annees[0]}.</span></p>`;
+  $("suite").innerHTML = phrase + (P ? prevision(P) : "") + (mes ? `<div class="graph-tete"><h3>${P ? "Mesuré, puis prévu" : "Débit mesuré, heure par heure"}</h3><div class="segments" role="group" aria-label="Durée affichée">${[[7, "7 jours"], [30, "1 mois"]].map(([n, t]) => `<button type="button" data-n="${n}" aria-pressed="${periode === n}">${t}</button>`).join("")}</div></div><div class="graphique"><canvas id="courbe" role="img" aria-label="Courbe du débit de ${html(s.nom)} à ${html(s.ou)}"></canvas></div>`
+    + `<p class="cles"><span style="--c:var(--mesure)">mesuré</span>${P ? '<span style="--c:var(--eau)">prévu</span><span style="--c:var(--eau-clair);--e:10px">fourchette, 8 fois sur 10</span>' : ""}<span class="tirets" style="--c:var(--habituel-trait)">habituel</span><span style="--c:var(--habituel);--e:10px">normal (un jour sur deux)</span></p>${F.q.slice(F.q.findIndex((x) => x != null), F.q.findLastIndex((x) => x != null)).includes(null) ? '<p class="note">Un blanc dans la courbe : aucun relevé pendant plus de 6 heures.</p>' : ""}<details><summary>Les chiffres, jour par jour</summary><div class="cadre-table" id="chiffres"></div></details>` : '<p class="attente">Aucun relevé reçu depuis un mois pour cette station.</p>');
+  $("suite").querySelectorAll("[data-n]").forEach((b) => { b.onclick = () => { periode = +b.dataset.n; $("suite").querySelectorAll("[data-n]").forEach((x) => x.setAttribute("aria-pressed", x === b)); dessiner(); }; });
+  if (mes) { dessiner(); $("chiffres").innerHTML = tableau(F, P); }
+}
+function parJour(h0, v) { const G = new Map(); v.forEach((x, i) => { if (x == null) return; const j = minuit(h0 + i * HEURE), g = G.get(j) || []; g.push(x); G.set(j, g); }); return [...G].map(([j, g]) => ({ j, n: g.length, m: g.reduce((a, b) => a + b, 0) / g.length, bas: Math.min(...g), haut: Math.max(...g) })); }
+function prevision(P) {
+  const h0 = Date.parse(P.h0), J = parJour(h0, P.q).filter((x) => x.n >= 12).slice(0, 7), ech = ["les 24 premières heures", "le 2ᵉ jour", "le 3ᵉ jour", "le 4ᵉ jour", "le 5ᵉ jour", "le 6ᵉ jour", "le 7ᵉ jour"];
+  return `<h3>Prévision${EXEMPLE ? " (EXEMPLE, chiffres inventés)" : ""}</h3><div class="jours">${J.map((x) => `<div><small>${date(x.j + 12 * HEURE, { weekday: "short" })}</small><small>${date(x.j + 12 * HEURE, { day: "numeric" })}</small><b>${debit(x.m)}</b></div>`).join("")}</div><p class="note">Débit moyen de chaque jour, en m³/s. Calculé ${quand(Date.parse(D.prevision.calcule))}.</p>`
+    + (P.err && P.err.some((x) => x != null) ? `<details><summary>Notre erreur récente à cette station</summary><table><thead><tr><th>Pour</th><th>Notre erreur</th><th>Si on répétait le dernier débit</th></tr></thead><tbody>${P.err.map((e, i) => (e == null ? "" : `<tr><td>${ech[i]}</td><td>${nb(e, 0)} %</td><td>${P.naif[i] == null ? "–" : nb(P.naif[i], 0) + " %"}</td></tr>`)).join("")}</tbody></table><p class="note">Écart moyen avec le débit mesuré, en % du débit moyen, sur les ${P.nj[0]} derniers jours.</p></details>` : "");
+}
+function tableau(F, P) {
+  const L = parJour(Date.parse(F.h0), F.q).filter((x) => x.n >= 12).map((x) => ({ ...x, q: "mesuré" })).concat(P ? parJour(Date.parse(P.h0), P.q).filter((x) => x.n >= 12).map((x) => ({ ...x, q: "prévu" })) : []).reverse();
+  return `<table><thead><tr><th>Jour</th><th></th><th>Moyenne</th><th>Plus bas</th><th>Plus haut</th></tr></thead><tbody>${L.map((x) => `<tr><td>${date(x.j + 12 * HEURE, { weekday: "short", day: "numeric", month: "short" })}</td><td>${x.q}</td><td>${debit(x.m)}</td><td>${debit(x.bas)}</td><td>${debit(x.haut)}</td></tr>`).join("")}</tbody></table><p class="note">En m³/s ; plus bas et plus haut des moyennes de chaque heure.</p>`;
+}
+function dessiner() {
+  if (!retour || !$("courbe")) return; const { F, P } = retour; if (graph) graph.destroy();
+  const h0 = Date.parse(F.h0), der = F.q.findLastIndex((x) => x != null), t1 = h0 + (der + 1) * HEURE, tp = P ? Date.parse(P.h0) : null, x1 = P ? tp + P.q.length * HEURE : Math.max(t1, Date.parse(D.mesure)), x0 = Math.max(h0, (P ? tp : x1) - periode * JOUR);
+  /* chaque moyenne est placée au milieu de son heure */
+  const pts = (a, d0) => a.map((y, i) => ({ x: d0 + (i + .5) * HEURE, y })).filter((p) => p.x >= x0), j0 = Date.parse(F.j0 + "T12:00Z"), hab = (a) => a.map((y, i) => ({ x: j0 + i * JOUR, y })).filter((p) => p.x >= x0 - JOUR && p.x <= x1 + JOUR), mes = pts(F.q.slice(0, der + 1), h0);
+  const trait = { pointRadius: 0, pointHitRadius: 0, borderWidth: 2, tension: 0 }, muet = { ...trait, borderWidth: 0 }, ds = [{ ...muet, data: hab(F.haut), fill: false }, { ...muet, data: hab(F.bas), fill: "-1", backgroundColor: css("--habituel") }, { ...trait, data: hab(F.med), borderColor: css("--habituel-trait"), borderWidth: 1.5, borderDash: [5, 4] }];
+  if (P) ds.push({ ...muet, data: pts(P.haut, tp), fill: false }, { ...muet, data: pts(P.bas, tp), fill: "-1", backgroundColor: css("--eau-clair") }, { ...trait, nom: "prévu", data: pts(P.q, tp), borderColor: css("--eau"), borderWidth: 2.5 });
+  ds.push({ ...trait, nom: "mesuré", data: mes, borderColor: css("--mesure"), spanGaps: false });
+  const etroit = $("courbe").parentNode.clientWidth < 480, nj = (x1 - x0) / JOUR, pas = Math.max(1, Math.ceil(nj / (etroit ? 5 : 8))), ticks = []; for (let m = minuit(x1), i = 0; m >= x0; m = minuit(m - 12 * HEURE), i++) if (i % pas === 0) ticks.unshift({ value: m });
+  const proche = (a, t0, x) => { const i = Math.floor((x - t0) / HEURE); return i >= 0 && i < a.length ? a[i] : null; };
+  const reticule = { id: "reticule", afterEvent(c, a) { const e = a.event; c.$x = e.type === "mouseout" || !a.inChartArea ? null : e.x; a.changed = true; }, afterDraw(c) {
+    const g = c.ctx, A = c.chartArea, X = c.scales.x, Y = c.scales.y; g.save();
+    if (EXEMPLE && P) { g.globalAlpha = .16; g.fillStyle = "#c8282f"; g.font = `800 ${Math.min(74, A.width / 6)}px Helvetica, Arial, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("EXEMPLE", (A.left + A.right) / 2, (A.top + A.bottom) / 2); g.globalAlpha = 1; }
+    if (P) { const x = X.getPixelForValue(tp); g.strokeStyle = css("--muted"); g.setLineDash([2, 3]); g.beginPath(); g.moveTo(x, A.top); g.lineTo(x, A.bottom); g.stroke(); g.setLineDash([]); }
+    if (c.$x != null) {
+      const t = X.getValueForPixel(c.$x), fut = P && t >= tp, v = fut ? proche(P.q, tp, t) : proche(F.q, h0, t), hr = Math.floor(t / HEURE) * HEURE, m = F.med[Math.round((t - j0) / JOUR)], xc = X.getPixelForValue(hr + HEURE / 2);
+      const l = [`${jourCourt(hr)} ${date(hr, { month: "short" })}, ${heure(hr).replace(" h 00", " h")}`, v == null ? "pas de relevé" : `${debit(v)} m³/s ${fut ? "prévus" : "mesurés"}`]; if (fut && v != null) l.push(`entre ${debit(proche(P.bas, tp, t))} et ${debit(proche(P.haut, tp, t))}`); if (m != null) l.push(`d'habitude ${debit(m)}`);
+      g.strokeStyle = css("--muted"); g.lineWidth = 1; g.beginPath(); g.moveTo(xc, A.top); g.lineTo(xc, A.bottom); g.stroke(); if (v != null) { g.fillStyle = css(fut ? "--eau" : "--mesure"); g.strokeStyle = css("--surface"); g.lineWidth = 2; g.beginPath(); g.arc(xc, Y.getPixelForValue(v), 5, 0, 7); g.fill(); g.stroke(); }
+      const f = (i) => `${i === 1 ? "700 13px" : "12px"} "Helvetica Neue", Helvetica, Arial, sans-serif`, w = Math.max(...l.map((x, i) => { g.font = f(i); return g.measureText(x).width; })) + 20, h = l.length * 17 + 12, bx = xc + 12 + w > A.right ? Math.max(A.left, xc - 12 - w) : xc + 12, by = A.top + 4;
+      g.fillStyle = css("--surface"); g.strokeStyle = css("--border"); g.lineWidth = 1; g.beginPath(); g.roundRect(bx, by, w, h, 10); g.fill(); g.stroke(); g.textAlign = "left"; g.textBaseline = "alphabetic"; l.forEach((x, i) => { g.font = f(i); g.fillStyle = css(i === 1 ? "--ink" : "--ink-2"); g.fillText(x, bx + 10, by + 19 + i * 17); });
+    } g.restore(); } };
+  graph = new Chart($("courbe"), { type: "line", data: { datasets: ds }, plugins: [reticule], options: { responsive: true, maintainAspectRatio: false, animation: false, parsing: false, normalized: true, events: ["mousemove", "mouseout", "touchstart", "touchmove"], plugins: { legend: { display: false }, tooltip: { enabled: false } }, hover: { mode: null },
+    scales: { x: { type: "linear", min: x0, max: x1, grid: { color: css("--grid") }, border: { display: false }, afterBuildTicks: (a) => { a.ticks = ticks; }, ticks: { color: css("--muted"), autoSkip: false, maxRotation: 0, callback: (v) => jourMois(v) } }, y: { beginAtZero: true, grid: { color: css("--grid") }, border: { display: false }, ticks: { color: css("--muted"), maxTicksLimit: 6, callback: (v) => debit(v) }, title: { display: true, text: "m³/s", color: css("--muted") } } } } });
+}
+
+/* ------------------------------------------------------------ aide */
+function lireAide() {
+  const d = date(Date.parse(D.jour + "T12:00Z"), { day: "numeric", month: "long" }), g = S.filter((s) => s.classe >= 0).sort((a, b) => b.q - a.q)[0];
+  $("lire").innerHTML = `<div><h3>Le débit</h3><p>La quantité d'eau qui passe chaque seconde. 1 m³/s, c'est 1 000 litres par seconde. En ce moment, ${html(g.nom.replace(/^L([ea']) ?/, (m) => m.toLowerCase()))} à ${html(g.ou)} en laisse passer ${debit(g.q)} m³.</p></div><div><h3>La couleur</h3><p>Elle compare le débit d'aujourd'hui aux jours de la même période (15 jours avant et après le ${d}) depuis ${D.annees[0]}. « Normal » : dans la moitié du milieu. « Très bas » ou « très haut » : parmi les 10 jours sur 100 les plus extrêmes.</p></div><div><h3>Ce n'est pas une alerte</h3><p>« Très haut » veut dire plus d'eau que d'habitude, pas forcément une inondation. Les barrages font aussi monter et descendre certaines rivières en quelques heures.</p></div>`;
+}
+document.addEventListener("DOMContentLoaded", depart);

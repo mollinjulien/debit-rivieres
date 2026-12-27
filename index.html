@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Le débit des rivières de France, heure par heure</title>
+  <meta name="description" content="Carte des rivières de France : débit mesuré heure par heure, comparé au niveau habituel à cette période de l'année.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 12c4.5-4 8.500-4 13 0s8.500 4 13 0M3 21c4.500-4 8.500-4 13 0s8.500 4 13 0' fill='none' stroke='%231f6fb5' stroke-width='3.600' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==" crossorigin="anonymous">
+  <link rel="stylesheet" href="style.css?v=4">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==" crossorigin="anonymous" defer></script>
+  <script src="rivieres.js?v=4" defer></script>
+</head>
+<body>
+  <a class="aller" href="#contenu">Aller au contenu</a>
+  <div class="lisere" aria-hidden="true"><span></span><span></span><span></span></div>
+  <p class="exemple-bandeau" id="exemple" hidden><b>EXEMPLE</b> La prévision affichée est inventée : elle sert seulement à régler le dessin. Les débits mesurés sont vrais.</p>
+
+  <header class="haut">
+    <a class="marque" href="./" aria-label="Accueil">
+      <svg class="marque-signe" viewBox="0 0 44 44" aria-hidden="true"><path d="M4 14c6-5.500 12-5.500 18 0s12 5.500 18 0M4 24c6-5.500 12-5.500 18 0s12 5.500 18 0M4 34c6-5.500 12-5.500 18 0s12 5.500 18 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+      <span class="marque-nom">Rivières de France</span>
+    </a>
+    <button type="button" id="theme" class="pastille" aria-pressed="false">
+      <svg class="ic-lune" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      <svg class="ic-soleil" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.500" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.900 4.900 7 7M17 17l2.100 2.100M4.900 19.100 7 17M17 7l2.100-2.100" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <span class="sr">Mode nuit</span>
+    </button>
+  </header>
+
+  <main id="contenu" tabindex="-1">
+    <section class="intro">
+      <p class="surtitre" id="surtitre">Débit des rivières</p>
+      <h1>Les rivières de France, <em>heure par heure.</em></h1>
+      <div class="recherche" role="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.500 15.500 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="cherche" type="text" autocomplete="off" spellcheck="false" placeholder="Une rivière, une ville, un département…" aria-label="Chercher une rivière, une ville ou un département" role="combobox" aria-expanded="false" aria-controls="trouve" aria-autocomplete="list">
+        <ul id="trouve" role="listbox" aria-label="Résultats" hidden></ul>
+      </div>
+    </section>
+
+    <section class="plan">
+      <div class="cadre-carte">
+        <div id="carte" aria-label="Carte de France des stations de mesure"></div>
+        <button type="button" id="france" class="bouton-carte" hidden>Toute la France</button>
+        <div class="legende" id="legende" role="group" aria-label="Couleurs de la carte ; cliquer pour n'afficher qu'une couleur"></div>
+      </div>
+      <div class="panneau" id="panneau" aria-live="polite"><p class="attente">Chargement…</p></div>
+    </section>
+
+    <section class="principes" aria-label="Comment lire" id="lire"></section>
+  </main>
+
+  <footer class="pied">
+    <span class="pied-nom">Julien Mollin</span>
+    <a class="pied-lien" href="https://www.linkedin.com/in/julien-mollin/" target="_blank" rel="noopener">LinkedIn</a>
+    <span class="pied-mention">Mesures brutes, non vérifiées. Ce site n'est pas un service d'alerte : en cas de crue, suivez <a href="https://www.vigicrues.gouv.fr" target="_blank" rel="noopener">vigicrues.gouv.fr</a> et les consignes des autorités.</span>
+    <span class="pied-mention">Sources des données : débits mesurés, Hub'Eau ; tracé des rivières, BD Topage 2026 (Sandre, IGN). Licence Ouverte 2.0.</span>
+  </footer>
+</body>
+</html>
