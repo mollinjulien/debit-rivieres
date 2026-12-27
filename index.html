@@ -7,9 +7,9 @@
   <meta name="description" content="Carte des rivières de France : débit mesuré heure par heure, comparé au niveau habituel à cette période de l'année.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 12c4.5-4 8.500-4 13 0s8.500 4 13 0M3 21c4.500-4 8.500-4 13 0s8.500 4 13 0' fill='none' stroke='%231f6fb5' stroke-width='3.600' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==" crossorigin="anonymous">
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==" crossorigin="anonymous" defer></script>
-  <script src="rivieres.js?v=11" defer></script>
+  <script src="rivieres.js?v=12" defer></script>
 </head>
 <body>
   <a class="aller" href="#contenu">Aller au contenu</a>
@@ -31,7 +31,7 @@
   <main id="contenu" tabindex="-1">
     <section class="intro">
       <p class="surtitre" id="surtitre">Débit des rivières</p>
-      <h1>Les rivières de France, <em>heure par heure.</em></h1>
+      <h1>Les rivières de France, heure par heure.</h1>
       <div class="recherche" role="search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.500 15.500 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
         <input id="cherche" type="text" autocomplete="off" spellcheck="false" placeholder="Une rivière, une ville, un département…" aria-label="Chercher une rivière, une ville ou un département" role="combobox" aria-expanded="false" aria-controls="trouve" aria-autocomplete="list">
@@ -39,7 +39,12 @@
       </div>
     </section>
 
-    <section class="plan">
+    <div class="onglets segments" id="onglets" role="tablist" aria-label="Affichage">
+      <button type="button" role="tab" id="onglet-carte" aria-controls="vue-carte" aria-selected="true">Carte</button>
+      <button type="button" role="tab" id="onglet-tableau" aria-controls="vue-tableau" aria-selected="false">Tableau</button>
+    </div>
+
+    <section class="plan" id="vue-carte" role="tabpanel" aria-labelledby="onglet-carte">
       <div class="cadre-carte">
         <div id="carte" aria-label="Carte de France des stations de mesure"></div>
         <button type="button" id="france" class="bouton-carte" hidden>Toute la France</button>
@@ -48,12 +53,15 @@
       <div class="panneau" id="panneau" aria-live="polite"><p class="attente">Chargement…</p></div>
     </section>
 
+    <section class="panneau" id="vue-tableau" role="tabpanel" aria-labelledby="onglet-tableau" hidden></section>
+
     <section class="principes" aria-label="Comment lire" id="lire"></section>
   </main>
 
   <footer class="pied">
     <span class="pied-nom">Julien Mollin</span>
     <a class="pied-lien" href="https://www.linkedin.com/in/julien-mollin/" target="_blank" rel="noopener">LinkedIn</a>
+    <a class="pied-lien" href="#" id="courriel" title="Cliquer pour afficher l'adresse et écrire">E-mail</a>
     <span class="pied-mention">Mesures brutes, non vérifiées. Ce site n'est pas un service d'alerte : en cas de crue, suivez <a href="https://www.vigicrues.gouv.fr" target="_blank" rel="noopener">vigicrues.gouv.fr</a> et les consignes des autorités.</span>
     <span class="pied-mention">Sources des données : débits mesurés, Hub'Eau ; tracé des rivières et bassins versants, BD Topage 2026 (Sandre, IGN) ; barrages, Référentiel des obstacles à l'écoulement (OFB, Sandre) ; villes, geo.api.gouv.fr (Insee, IGN). Licence Ouverte 2.0.</span>
   </footer>

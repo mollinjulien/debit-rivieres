@@ -2,6 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname), EXEMPLE = LOCAL && new URLSearchParams(location.search).has("exemple");
 const CLASSES = ["très bas", "bas", "normal", "haut", "très haut"], COULEUR = (c) => (c < 0 ? "var(--muted)" : `var(--c${c})`), ROND = (c) => "rond" + (c < 0 ? " vide" : "") + (c === -1 ? " vieux" : "");      // classe -1 : pas de relevé récent ; -2 : pas assez d'années de mesures pour comparer
+const COURRIEL = "74.76.73.73.70.75.71.7c.73.70.6c.75.47.6e.74.68.70.73.35.6a.76.74";
 const JOUR = 864e5, HEURE = 36e5, TZ = "Europe/Paris";
 let D, S, R, carte, couche = {}, traces = {}, filtre = null, choix = { r: null, s: null }, graph = null, periode = 30, retour = null, etiquette = null;
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -26,12 +27,13 @@ async function depart() {
   theme(lire("theme_rivieres") || "light");
   $("theme").onclick = () => { const n = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; garder("theme_rivieres", n); theme(n); };
   $("exemple").hidden = !EXEMPLE;
+  $("courriel").onclick = (e) => { e.preventDefault(); const a = $("courriel"), m = COURRIEL.split(".").map((x) => String.fromCharCode(parseInt(x, 16) - 7)).join(""); a.textContent = m; a.href = "mailto:" + m; location.href = "mailto:" + m; };      // l'adresse n'est écrite nulle part en clair
   try { D = await json(EXEMPLE ? "data_exemple/carte.json" : "data/carte.json"); } catch (e) { $("panneau").innerHTML = '<p class="attente">Les débits ne sont pas disponibles pour le moment. Réessayez dans quelques minutes.</p>'; return; }
-  S = D.stations.map((l) => Object.fromEntries(D.champs.map((c, i) => [c, l[i]]))); R = D.rivieres; S.forEach((s, i) => { s.i = i; s.nom = R[s.riviere].nom; }); Object.entries(R).forEach(([c, r]) => { r.code = c; });
+  S = D.stations.map((l) => Object.fromEntries(D.champs.map((c, i) => [c, l[i]]))); R = D.rivieres; S.forEach((s, i) => { s.i = i; s.nom = R[s.riviere].nom; s.cle = " " + simple(`${s.nom} ${s.ou} ${s.commune} ${s.dep} ${s.lieu}`); }); Object.entries(R).forEach(([c, r]) => { r.code = c; });
   const vus = {}; Object.values(R).forEach((r) => { (vus[r.nom.toLowerCase()] = vus[r.nom.toLowerCase()] || []).push(r); });      // deux rivières du même nom (l'Orne…) : on ajoute le département
   Object.values(vus).filter((l) => l.length > 1).forEach((l) => l.forEach((r) => { const der = S[r.s[r.s.length - 1]]; r.ou = l.some((x) => x !== r && S[x.s[x.s.length - 1]].dep === der.dep) ? der.ou : der.dep; }));
   $("surtitre").textContent = `Débits mesurés jusqu'au ${jourLong(Date.parse(D.mesure))}, ${heure(Date.parse(D.mesure))}`;
-  faireCarte(); legende(); recherche(); lireAide(); window.addEventListener("hashchange", suivre); suivre(true);
+  faireCarte(); legende(); faireTableau(); recherche(); lireAide(); window.addEventListener("hashchange", suivre); suivre(true);
 }
 function theme(n) { document.documentElement.dataset.theme = n; $("theme").setAttribute("aria-pressed", n === "dark"); if (carte) { peindre(); if (fond.pays) fond.pays.setStyle(stylePays()); if (fond.bassin) fond.bassin.setStyle(styleBassin()); barrages.forEach((m) => m.setStyle(styleBarrage())); } if (graph) dessiner(); }
 const lieu = (s) => (/^Les? /.test(s.ou) ? s.ou.replace(/^Le(s?) /, "au$1 ").replace("aus ", "aux ") : "à " + s.ou), entier = (s) => `${s.nom} ${lieu(s)}`;      // « au Pont-de-Claix », « aux Riceys »
@@ -55,7 +57,7 @@ function faireCarte() {
     m.bindTooltip(() => `<b>${html(entier(s))}</b>${s.classe === -1 ? "pas de relevé récent" : `${debit(s.q)} m³/s${s.classe < 0 ? "" : `, ${CLASSES[s.classe]} pour la saison`}`}`, { direction: "top", offset: [0, -6] }); m.addTo(carte);
   });
   peindre(); tracer();
-  new ResizeObserver(() => carte.invalidateSize({ pan: false })).observe($("carte"));
+  new ResizeObserver(() => { if (!tab.on) carte.invalidateSize({ pan: false }); }).observe($("carte"));
 }
 /* sans « location.hash = "" », qui ferait remonter la page */
 function deselectionner() { if (location.hash) { history.pushState(null, "", location.pathname + location.search); suivre(); } }
@@ -183,16 +185,61 @@ function recherche() {
     ul.innerHTML = L2.length ? L2.map((x, i) => `<li role="option" id="o${i}" aria-selected="${i === 0}" data-i="${i}">${x.h[0] === "r" ? '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M2 9c3.500-3 6.500-3 10 0s6.500 3 10 0M2 16c3.500-3 6.500-3 10 0s6.500 3 10 0" fill="none" stroke="var(--eau)" stroke-width="2.400" stroke-linecap="round"/></svg>' : `<i class="${ROND(x.c)}" style="--c:${COULEUR(x.c)}"></i>`}<span>${html(x.t)}</span><small>${html(x.d)}</small></li>`).join("") : '<li class="rien">Aucune rivière ni ville trouvée</li>';
     ul.hidden = false; ch.setAttribute("aria-expanded", "true"); if (L2.length) ch.setAttribute("aria-activedescendant", "o0");
   };
-  ch.oninput = montrer; ch.onfocus = montrer; ch.onblur = () => setTimeout(fermer, 150); ul.onmousedown = (e) => { e.preventDefault(); const li = e.target.closest("[data-i]"); if (li) aller(L2[+li.dataset.i]); };
+  ch.oninput = () => { if (!tab.on) return montrer(); tab.texte = ch.value; tab.n = PAGE; lister(); }; ch.onfocus = () => { if (!tab.on) montrer(); };      // sous l'onglet « Tableau », la même case filtre les lignes ch.onblur = () => setTimeout(fermer, 150); ul.onmousedown = (e) => { e.preventDefault(); const li = e.target.closest("[data-i]"); if (li) aller(L2[+li.dataset.i]); };
   ch.onkeydown = (e) => {
-    if (e.key === "Escape") return fermer(); if (e.key === "Enter") { e.preventDefault(); return aller(L2[a]); } if (!["ArrowDown", "ArrowUp"].includes(e.key) || !L2.length) return; e.preventDefault(); a = (a + (e.key === "ArrowDown" ? 1 : -1) + L2.length) % L2.length;
+    if (tab.on) return; if (e.key === "Escape") return fermer(); if (e.key === "Enter") { e.preventDefault(); return aller(L2[a]); } if (!["ArrowDown", "ArrowUp"].includes(e.key) || !L2.length) return; e.preventDefault(); a = (a + (e.key === "ArrowDown" ? 1 : -1) + L2.length) % L2.length;
     ul.querySelectorAll("[data-i]").forEach((li, i) => { li.setAttribute("aria-selected", i === a); if (i === a) { li.scrollIntoView({ block: "nearest" }); ch.setAttribute("aria-activedescendant", li.id); } });
   };
 }
 
+/* ------------------------------------------------------------ tableau : toutes les stations, à classer et à filtrer */
+const PAGE = 60, tab = { on: false, tri: "q", sens: -1, classe: null, une: false, texte: "", n: PAGE, y: 0, carte: "" };
+const vu = (s, v) => (s.classe === -1 ? null : v);      // sans relevé récent : rien à classer
+const evolue = (x) => (x >= 3 ? `${nb(x, x < 10 ? 1 : 0)} fois plus` : x < 1 && x > 0 && x < .01 ? "−99 %" : `${x < .995 ? "−" : x >= 1.005 ? "+" : ""}${nb(Math.abs(x - 1) * 100, 0)} %`);
+let COLONNES = [
+  { c: "q", t: "Débit", u: "m³/s", v: (s) => vu(s, s.q), a: debit }, { c: "habituel", t: "D'habitude", u: "m³/s", v: (s) => s.habituel, a: debit },
+  { c: "ecart", t: "Écart", u: "à l'habitude", v: (s) => (s.habituel > 0 ? vu(s, s.q / s.habituel) : null), a: (x, s) => evolue(x) + (s.classe >= 0 ? `<small>${CLASSES[s.classe]}</small>` : "") }, { c: "ev24", t: "Évolution", u: "depuis 24 h", v: (s) => (s.ev24 == null || !s.q ? null : vu(s, 1 + s.ev24 / 100)), a: evolue },
+  { c: "surface", t: "Bassin versant", u: "km²", v: (s) => s.surface, a: (x) => nb(x, 0) }
+];
+const TRIS = [["Plus gros débits", "q", -1], ["Plus bas que d'habitude", "ecart", 1], ["Plus hauts que d'habitude", "ecart", -1], ["Montent le plus", "ev24", -1], ["Baissent le plus", "ev24", 1], ["Plus grands bassins versants", "surface", -1]];
+function faireTableau() {
+  if (D.champs.includes("prev")) COLONNES = COLONNES.concat([["demain", "Prévu demain"], ["j3", "Dans 3 jours"], ["pic", "Plus haut prévu"]].map(([c, t], i) => ({ c, t, u: i < 2 ? "m³/s" : "en 7 jours, m³/s", v: (s) => (s.prev ? s.prev[i] : null), a: debit })));      // nos prévisions, dès qu'elles existent
+  const n = (c) => S.filter((s) => s.classe === c).length, aller = (c, d) => { tab.tri = c; tab.sens = d; tab.n = PAGE; history.replaceState(null, "", adresse()); lister(); };
+  $("vue-tableau").innerHTML = `<div class="tri" role="group" aria-label="Classer les stations">${TRIS.map(([t], i) => `<button type="button" data-i="${i}">${t}</button>`).join("")}</div><div class="filtres"><label>Montrer <select id="t-classe"><option value="">toutes les stations</option>${[0, 1, 2, 3, 4, -2, -1].filter(n).map((c) => `<option value="${c}">${c === -1 ? "sans relevé récent" : c < 0 ? "pas de comparaison" : CLASSES[c] + " pour la saison"} (${nb(n(c), 0)})</option>`).join("")}</select></label><label><input type="checkbox" id="t-une"> Une seule station par rivière</label><output id="t-n"></output></div>
+    <table class="stations"><thead><tr><th class="no"><span class="sr">Rang</span></th><th class="ou">Station</th>${COLONNES.map((k) => `<th class="c c-${k.c}" data-c="${k.c}"><button type="button">${k.t}<span></span><small>${k.u}</small></button></th>`).join("")}</tr></thead><tbody id="t-corps"></tbody></table><button type="button" class="plus" id="t-plus">Voir la suite</button><p class="note" id="t-note"></p>`;
+  $("vue-tableau").querySelectorAll(".tri button").forEach((b) => { b.onclick = () => aller(...TRIS[+b.dataset.i].slice(1)); });
+  $("vue-tableau").querySelectorAll("th button").forEach((b) => { const c = b.parentNode.dataset.c; b.onclick = () => aller(c, tab.tri === c ? -tab.sens : -1); });
+  $("t-classe").onchange = (e) => { tab.classe = e.target.value === "" ? null : +e.target.value; tab.n = PAGE; lister(); }; $("t-une").onchange = (e) => { tab.une = e.target.checked; tab.n = PAGE; lister(); }; $("t-plus").onclick = () => { tab.n += PAGE; lister(); };
+  $("t-corps").onclick = (e) => { const l = e.target.closest("tr"); if (l && !e.target.closest("a")) location.hash = "s=" + l.dataset.s; };
+  $("onglet-tableau").onclick = () => { if (!tab.on) location.hash = adresse(); }; $("onglet-carte").onclick = () => { if (!tab.on) return; if (tab.carte) location.hash = tab.carte; else { history.pushState(null, "", location.pathname + location.search); suivre(); } };
+  $("onglets").onkeydown = (e) => { if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return; const b = $(tab.on ? "onglet-carte" : "onglet-tableau"); b.focus(); b.click(); };
+}
+const adresse = () => `#t=${tab.sens > 0 ? "-" : ""}${tab.tri}`;
+function basculer(on) { tab.on = on; $("vue-carte").hidden = on; $("vue-tableau").hidden = !on; [["onglet-carte", !on], ["onglet-tableau", on]].forEach(([i, x]) => { $(i).setAttribute("aria-selected", x); $(i).tabIndex = x ? 0 : -1; }); $("cherche").value = on ? tab.texte : ""; $("cherche").setAttribute("aria-label", on ? "Filtrer le tableau : une rivière, une ville ou un département" : "Chercher une rivière, une ville ou un département"); }
+function ouvrirTableau(v) {
+  const c = v.replace(/^-/, ""), avant = tab.on; if (COLONNES.some((k) => k.c === c)) { tab.tri = c; tab.sens = v[0] === "-" ? 1 : -1; }
+  if (!avant) basculer(true); lister(); if (!avant && tab.y) scrollTo(0, tab.y);
+}
+function quitterTableau() {
+  tab.carte = location.hash; if (!tab.on) return; tab.y = scrollY; basculer(false); carte.invalidateSize({ pan: false }); if ($("onglets").getBoundingClientRect().top < 0) $("onglets").scrollIntoView();
+}
+function lister() {
+  const col = COLONNES.find((k) => k.c === tab.tri), m = simple(tab.texte).replace(/^(l|le|la|les) (?=.)/, "").split(" ").filter(Boolean), compare = ["ecart", "ev24"].includes(tab.tri);
+  let L2 = S.filter((s) => (tab.classe == null || s.classe === tab.classe) && m.every((x) => s.cle.includes(" " + x))).map((s) => ({ s, v: col.v(s), d: compare && souci(s)[0] ? 1 : 0 }));      // appareil bloqué ou relevés troués : l'écart n'est pas sûr, on les classe après les autres
+  L2.sort((a, b) => (a.v == null) - (b.v == null) || a.d - b.d || (a.v - b.v) * tab.sens || b.s.moyen - a.s.moyen); const tard = L2.some((x) => x.d);
+  if (tab.une) { const pris = new Set(); L2 = L2.filter(({ s }) => !pris.has(s.riviere) && pris.add(s.riviere)); }
+  const tel = [tab.tri, tab.tri === "q" ? "ecart" : "q"], cl = (k) => `c c-${k.c}${tel.includes(k.c) ? " tel" : ""}${k.c === tab.tri ? " actif" : ""}`;
+  $("t-corps").innerHTML = L2.slice(0, tab.n).map(({ s }, i) => `<tr data-s="${s.code}"><td class="no">${i + 1}</td><td class="ou"><div class="nom"><i class="${ROND(s.classe)}" style="--c:${COULEUR(s.classe)}"></i><div><a href="#s=${s.code}">${html(entier(s))}</a><small>${[s.dep, s.classe === -1 ? "pas de relevé récent" : souci(s)[0], NOTES[s.code] && NOTES[s.code][0]].filter(Boolean).map(html).join(" · ")}</small></div></div></td>${COLONNES.map((k) => { const v = k.v(s); return `<td class="${cl(k)}">${v == null ? "–" : k.a(v, s)}</td>`; }).join("")}</tr>`).join("") || `<tr class="rien"><td class="ou" colspan="${COLONNES.length + 2}">Aucune station trouvée</td></tr>`;
+  $("vue-tableau").querySelectorAll("th[data-c]").forEach((t) => { const k = COLONNES.find((x) => x.c === t.dataset.c), on = k.c === tab.tri; t.className = cl(k); if (on) t.setAttribute("aria-sort", tab.sens > 0 ? "ascending" : "descending"); else t.removeAttribute("aria-sort"); t.querySelector("span").textContent = on ? (tab.sens > 0 ? " ↑" : " ↓") : ""; });
+  $("vue-tableau").querySelectorAll(".tri button").forEach((b) => { const [, c, d] = TRIS[+b.dataset.i]; const oui = c === tab.tri && d === tab.sens, r = b.parentNode; b.setAttribute("aria-pressed", oui); if (oui && r.scrollWidth > r.clientWidth) r.scrollLeft = b.offsetLeft - r.offsetLeft - 20; });
+  $("t-n").textContent = pluriel(L2.length, "station"); $("t-plus").hidden = L2.length <= tab.n;
+  $("t-note").textContent = "Choisissez une ligne pour voir la station sur la carte, avec sa courbe." + (tard ? " Les stations dont les relevés sont incomplets ou bloqués sont classées après les autres." : "");
+}
+
 /* ------------------------------------------------------------ navigation */
 async function suivre(debut) {
-  const h = decodeURIComponent(location.hash.slice(1)), v = h.slice(2), s = h.startsWith("s=") ? S.find((x) => x.code === v) : null, r = s ? R[s.riviere] : h.startsWith("r=") ? R[v] : null;
+  const h = decodeURIComponent(location.hash.slice(1)); if (/^t(=|$)/.test(h)) return ouvrirTableau(h.slice(2)); quitterTableau();
+  const v = h.slice(2), s = h.startsWith("s=") ? S.find((x) => x.code === v) : null, r = s ? R[s.riviere] : h.startsWith("r=") ? R[v] : null;
   if (etiquette) { carte.closeTooltip(etiquette); etiquette = null; }
   const avant = choix.r; choix = { r: r ? r.code : null, s: s ? s.code : null }; if (graph) { graph.destroy(); graph = null; }
   if (filtre != null && r) { filtre = null; $("legende").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", "false")); }
@@ -200,7 +247,7 @@ async function suivre(debut) {
   if (r && (!s || debut === true || avant !== choix.r || !carte.getBounds().contains(etendue(r, s)))) cadrer(r, s, debut !== true);      // d'une station à l'autre, la carte ne bouge que si le bassin dépasse
   $("france").hidden = !choix.r && carte.getZoom() <= carte.getMinZoom() + .35; peindre(); placer();
   if (s) await pageStation(s, r); else if (r) pageRiviere(r); else pageFrance();
-  if (debut !== true) { const t = $("panneau").querySelector("h2"); if (t) t.focus({ preventScroll: true }); if (matchMedia("(max-width: 940px)").matches && r) $("panneau").scrollIntoView({ behavior: "smooth", block: "start" }); }
+  if (debut !== true) { const t = $("panneau").querySelector("h2"); if (t) t.focus({ preventScroll: true }); if (matchMedia("(max-width: 940px)").matches && $("panneau").getBoundingClientRect().top < 0) $("panneau").scrollIntoView({ block: "start" }); }      // la page reste sur la carte ; on ne remonte en haut de la fiche que si on était déjà plus bas, dans une liste
 }
 function etendue(r, s) {
   const z = fond.bassin && fond.bassin.code === cleBassin(r, s) ? fond.bassin.getBounds() : null; if (s && z) return L.latLngBounds([[s.lat, s.lon]]).extend(z);
