@@ -7,4 +7,4 @@ Carte des rivières de France : débit mesuré heure par heure, comparé au nive
 Ce dépôt ne contient que le site (HTML, JavaScript) et ses données (dossier `data/`).
 
 Réalisé avec l'aide de Claude (Anthropic). Mesures brutes, non vérifiées : ce site n'est pas un service d'alerte.
-Débits mesurés : Hub'Eau. Tracé des rivières et bassins versants (contours simplifiés) : BD Topage 2026 (Sandre, IGN). Licence Ouverte 2.0. Contour de la France : Natural Earth.
+Débits mesurés : Hub'Eau. Tracé des rivières et bassins versants (contours simplifiés) : BD Topage 2026 (Sandre, IGN). Barrages : Référentiel des obstacles à l'écoulement (OFB, Sandre). Villes : geo.api.gouv.fr (Insee, IGN). Licence Ouverte 2.0. Contour de la France : Natural Earth.
