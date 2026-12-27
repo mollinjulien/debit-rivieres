@@ -33,7 +33,7 @@ async function depart() {
   const vus = {}; Object.values(R).forEach((r) => { (vus[r.nom.toLowerCase()] = vus[r.nom.toLowerCase()] || []).push(r); });      // deux rivières du même nom (l'Orne…) : on ajoute le département
   Object.values(vus).filter((l) => l.length > 1).forEach((l) => l.forEach((r) => { const der = S[r.s[r.s.length - 1]]; r.ou = l.some((x) => x !== r && S[x.s[x.s.length - 1]].dep === der.dep) ? der.ou : der.dep; }));
   $("surtitre").textContent = `Débits mesurés jusqu'au ${jourLong(Date.parse(D.mesure))}, ${heure(Date.parse(D.mesure))}`;
-  faireCarte(); legende(); faireTableau(); recherche(); lireAide(); window.addEventListener("hashchange", suivre); suivre(true);
+  faireCarte(); legende(); faireTableau(); recherche(); window.addEventListener("hashchange", suivre); suivre(true);
 }
 function theme(n) { document.documentElement.dataset.theme = n; $("theme").setAttribute("aria-pressed", n === "dark"); if (carte) { peindre(); if (fond.pays) fond.pays.setStyle(stylePays()); if (fond.bassin) fond.bassin.setStyle(styleBassin()); barrages.forEach((m) => m.setStyle(styleBarrage())); } if (graph) dessiner(); }
 const lieu = (s) => (/^Les? /.test(s.ou) ? s.ou.replace(/^Le(s?) /, "au$1 ").replace("aus ", "aux ") : "à " + s.ou), entier = (s) => `${s.nom} ${lieu(s)}`;      // « au Pont-de-Claix », « aux Riceys »
@@ -304,10 +304,12 @@ function pourquoi(u, v, ouvert) {
   const texte = cause ? cause + souvent : n >= 20 ? `C'est courant ici.${souvent} ${b || "En général, une partie de l'eau est prise entre les deux (centrale électrique, canal, arrosage), retenue par un barrage ou perdue dans le sol."}` : `Une hausse met des heures, parfois des jours, à descendre la rivière : elle est peut-être passée en amont sans être encore arrivée en aval. ${b || "Un barrage ou un canal peut aussi retenir de l'eau entre les deux."}${souvent}`;
   return `<details class="pourquoi"${ouvert ? " open" : ""}><summary>Pourquoi moins d'eau ${html(lieu(v))} qu'${html(lieu(u))} ?</summary><p>${html(v.ou)} est plus en aval, mais il y passe ${debit(v.q)} m³/s, contre ${debit(u.q)} ${html(lieu(u))}. ${texte}${h > 2 ? " Les deux mesures n'ont pas été faites à la même heure." : ""}</p></details>`;
 }
+/* dans la liste d'une rivière : le crochet du barrage entre deux stations, son nom au survol (ou au toucher) */
+const crochet = (v) => { const [n, nom, h, q] = v.murs, t = `${nom || "Barrage"}, ${taille([0, 0, 0, h, q])}`, dit = n > 1 ? `${n} barrages de 5 m ou plus. Le plus haut : ${t}` : t; return `<li class="barre"><span tabindex="0" role="img" aria-label="${html(dit)}"><svg viewBox="0 0 18 10" width="18" height="10" aria-hidden="true"><path class="bord" d="M2 1.500V8h14V1.500"/><path d="M2 1.500V8h14V1.500"/></svg><span class="info">${html(dit)}</span></span></li>`; };
 function pageRiviere(r) {
   const P = baisses(r), N = r.s.map((i) => S[i]).filter((s) => NOTES[s.code]), seul = P.length + N.length === 1;
   $("panneau").innerHTML = `<p class="fil"><button type="button" class="lien" data-h="">France</button></p><h2 tabindex="-1">${html(nomRiviere(r))}</h2><p class="sous-titre">${pluriel(r.s.length, "station")} de mesure${r.s.length > 1 ? ", de la source vers la mer" : ""}. Choisissez une station pour voir sa courbe.</p>${texteBassin(r)}`
-    + `<div style="margin-top:14px">${r.s.length > 1 ? '<span class="sens">amont ↓</span>' : ""}<ul class="liste${r.s.length > 1 ? " descente" : ""}">${r.s.map((i) => ligne(S[i])).join("")}</ul>${r.s.length > 1 ? '<span class="sens">aval</span>' : ""}</div>` + N.map((s) => note(s, seul)).join("") + P.map(([u, v]) => pourquoi(u, v, seul)).join(""); relier();
+    + `<div style="margin-top:14px">${r.s.length > 1 ? '<span class="sens">amont ↓</span>' : ""}<ul class="liste${r.s.length > 1 ? " descente" : ""}">${r.s.map((i, k) => (k && S[i].murs ? crochet(S[i]) : "") + ligne(S[i])).join("")}</ul>${r.s.length > 1 ? '<span class="sens">aval</span>' : ""}</div>` + N.map((s) => note(s, seul)).join("") + P.map(([u, v]) => pourquoi(u, v, seul)).join(""); relier();
 }
 async function pageStation(s, r) {
   const t = s.t ? Date.parse(s.t) : null, k = r.s.indexOf(s.i), am = S[r.s[k - 1]], av = S[r.s[k + 1]], ev = s.ev24, vieux = s.classe === -1;
@@ -364,9 +366,4 @@ function dessiner() {
     scales: { x: { type: "linear", min: x0, max: x1, grid: { color: css("--grid") }, border: { display: false }, afterBuildTicks: (a) => { a.ticks = ticks; }, ticks: { color: css("--muted"), autoSkip: false, maxRotation: 0, callback: (v) => jourMois(v) } }, y: { beginAtZero: true, grid: { color: css("--grid") }, border: { display: false }, ticks: { color: css("--muted"), maxTicksLimit: 6, callback: (v) => debit(v) }, title: { display: true, text: "m³/s", color: css("--muted") } } } } });
 }
 
-/* ------------------------------------------------------------ aide */
-function lireAide() {
-  const d = date(Date.parse(D.jour + "T12:00Z"), { day: "numeric", month: "long" }), g = S.filter((s) => s.classe >= 0).sort((a, b) => b.q - a.q)[0];
-  $("lire").innerHTML = `<div><h3>Le débit</h3><p>La quantité d'eau qui passe chaque seconde. 1 m³/s, c'est 1 000 litres par seconde. En ce moment, ${html(g.nom.replace(/^L([ea']) ?/, (m) => m.toLowerCase()))} ${html(lieu(g))} en laisse passer ${debit(g.q)} m³.</p></div><div><h3>La couleur</h3><p>Elle compare le débit d'aujourd'hui aux jours de la même période (15 jours avant et après le ${d}) depuis ${D.annees[0]}. « Normal » : dans la moitié du milieu. « Très bas » ou « très haut » : parmi les 10 jours sur 100 les plus extrêmes. Rond vide : trop peu d'années de mesures pour comparer.</p></div><div><h3>Ce n'est pas une alerte</h3><p>« Très haut » veut dire plus d'eau que d'habitude, pas forcément une inondation. Les barrages font aussi monter et descendre certaines rivières en quelques heures.</p></div>`;
-}
 document.addEventListener("DOMContentLoaded", depart);
