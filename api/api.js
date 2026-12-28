@@ -1,5 +1,5 @@
 "use strict";
-const $ = (id) => document.getElementById(id), BASE = "https://mollinjulien.github.io/debit-rivieres/api/v1/", html = (t) => String(t).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+const $ = (id) => document.getElementById(id), BASE = "https://api.previsions-energie.workers.dev/rivers/v1/", html = (t) => String(t).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const simple = (t) => String(t ?? "").toLowerCase().replace(/œ/g, "oe").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 const nb = (x) => (x == null ? "–" : x.toLocaleString("fr-FR", { maximumSignificantDigits: 3 }));
 let L = null, code = "V300002002", langue = "python";
@@ -47,7 +47,7 @@ $("copier-code").onclick = () => copier($("copier-code"), $("code").textContent)
 /* trouver sa station */
 const ou = (l) => (/^Les? /.test(l) ? l.replace(/^Le(s?) /, "au$1 ").replace("aus ", "aux ") : "à " + l);      // « au Pian-Médoc », « aux Sorinières »
 function montrer(R, titre, n = 0) {
-  $("choix").innerHTML = `<h2>${html(titre)}</h2>` + (R.length ? `<div class="adresses">${R.map((s) => `<div><span><b>${html(s.riviere)} ${html(ou(s.lieu))}</b><small>${html([s.departement, nb(s.debit) + " m³/s"].filter(Boolean).join(", "))}</small></span><a href="v1/station/${s.code}.json"><code>station/${s.code}.json</code></a><button type="button" data-c="${s.code}">Copier</button></div>`).join("")}</div>` : '<p class="note">Essayez un autre nom de rivière ou de ville.</p>') + (n > R.length ? `<p class="note">Les ${R.length} plus gros débits. Précisez votre recherche pour voir les autres.</p>` : "");
+  $("choix").innerHTML = `<h2>${html(titre)}</h2>` + (R.length ? `<div class="adresses">${R.map((s) => `<div><span><b>${html(s.riviere)} ${html(ou(s.lieu))}</b><small>${html([s.departement, nb(s.debit) + " m³/s"].filter(Boolean).join(", "))}</small></span><a href="${BASE}station/${s.code}.json"><code>station/${s.code}.json</code></a><button type="button" data-c="${s.code}">Copier</button></div>`).join("")}</div>` : '<p class="note">Essayez un autre nom de rivière ou de ville.</p>') + (n > R.length ? `<p class="note">Les ${R.length} plus gros débits. Précisez votre recherche pour voir les autres.</p>` : "");
   $("choix").querySelectorAll("[data-c]").forEach((b) => { b.onclick = () => { code = b.dataset.c; ecrireCode(); copier(b, `${BASE}station/${code}.json`); }; });
 }
 /* d'abord la rivière du nom cherché, puis la ville, puis le département */

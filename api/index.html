@@ -7,7 +7,7 @@
   <meta name="description" content="Le débit de 2 256 stations de rivières françaises, heure par heure, en JSON et en CSV. Sans clé, sans inscription.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 12c4.5-4 8.500-4 13 0s8.500 4 13 0M3 21c4.500-4 8.500-4 13 0s8.500 4 13 0' fill='none' stroke='%231f6fb5' stroke-width='3.600' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="../style.css?v=20">
-  <script src="api.js?v=20" defer></script>
+  <script src="api.js?v=21" defer></script>
 </head>
 <body>
   <a class="aller" href="#contenu">Aller au contenu</a>
@@ -39,13 +39,13 @@
     <section class="panneau">
       <h2>Les adresses</h2>
       <div class="cadre-table haute"><table class="champs"><tbody>
-        <tr><td><a href="v1/stations.json">stations.json</a></td><td>Toutes les stations : dernier débit, débit habituel, prévision des 7 prochains jours.</td></tr>
-        <tr><td><a href="v1/station/V300002002.json">station/V300002002.json</a></td><td>Une station, ici le Rhône à Lyon : 30 jours heure par heure. Remplacez le code par celui de votre station.</td></tr>
-        <tr><td><a href="v1/stations.csv" download>stations.csv</a></td><td>Le même tableau que stations.json, une ligne par station.</td></tr>
-        <tr><td><a href="v1/stations_excel.csv" download>stations_excel.csv</a></td><td>Le même, pour Excel en français (virgules et points-virgules).</td></tr>
-        <tr><td><a href="v1/statut.json">statut.json</a></td><td>L'heure des dernières mesures et de la dernière prévision. À lire en premier pour savoir s'il y a du nouveau.</td></tr>
+        <tr><td><a href="https://api.previsions-energie.workers.dev/rivers/v1/stations.json">stations.json</a></td><td>Toutes les stations : dernier débit, débit habituel, prévision des 7 prochains jours.</td></tr>
+        <tr><td><a href="https://api.previsions-energie.workers.dev/rivers/v1/station/V300002002.json">station/V300002002.json</a></td><td>Une station, ici le Rhône à Lyon : 30 jours heure par heure. Remplacez le code par celui de votre station.</td></tr>
+        <tr><td><a href="https://api.previsions-energie.workers.dev/rivers/v1/stations.csv">stations.csv</a></td><td>Le même tableau que stations.json, une ligne par station.</td></tr>
+        <tr><td><a href="https://api.previsions-energie.workers.dev/rivers/v1/stations_excel.csv">stations_excel.csv</a></td><td>Le même, pour Excel en français (virgules et points-virgules).</td></tr>
+        <tr><td><a href="https://api.previsions-energie.workers.dev/rivers/v1/statut.json">statut.json</a></td><td>L'heure des dernières mesures et de la dernière prévision. À lire en premier pour savoir s'il y a du nouveau.</td></tr>
       </tbody></table></div>
-      <p class="note">Toutes commencent par <code>https://mollinjulien.github.io/debit-rivieres/api/v1/</code></p>
+      <p class="note">Toutes commencent par <code>https://api.previsions-energie.workers.dev/rivers/v1/</code></p>
     </section>
 
     <section class="panneau">
@@ -68,7 +68,8 @@
         <li><b>Heures</b> : temps universel (UTC). En France, ajoutez 1 heure l'hiver et 2 heures l'été.</li>
         <li><b>Stable</b> : dans <code>v1</code>, un champ ne change jamais de nom et ne disparaît pas ; de nouveaux peuvent s'ajouter.</li>
         <li><b>Erreurs</b> : un code inconnu donne une erreur 404. Les codes s'écrivent en majuscules.</li>
-        <li><b>Mise à jour</b> : elle n'est pas encore automatique. L'heure des dernières mesures est dans chaque fichier (<code>mesures_jusqu_a</code>). Relire plus d'une fois toutes les 10 minutes ne sert à rien.</li>
+        <li><b>Mise à jour</b> : une fois par jour, le matin. L'heure des dernières mesures est dans chaque fichier (<code>mesures_jusqu_a</code>). Relire plus d'une fois par heure ne sert à rien. Les appels sont comptés, sans garder d'adresse IP.</li>
+        <li><b>Python</b> : l'exemple marche tel quel. Avec <code>pd.read_csv(url)</code>, ajoutez un nom à votre programme, sinon la demande est refusée (erreur 403) : <code>pd.read_csv(url, storage_options={"User-Agent": "mon-application/1.0"})</code>.</li>
         <li><b>Pas un service d'alerte</b> : mesures brutes, non vérifiées. En cas de crue, suivez <a href="https://www.vigicrues.gouv.fr" target="_blank" rel="noopener">vigicrues.gouv.fr</a>.</li>
         <li><b>Source à citer</b> pour les débits mesurés : Hub'Eau, Licence Ouverte 2.0.</li>
       </ul>
