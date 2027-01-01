@@ -281,7 +281,7 @@ function tableBilan(H, station) {      // station : des jours, à compter ; Fran
 }
 const jma = (j) => date(Date.parse(j + "T12:00Z"), { day: "numeric", month: "long", year: "numeric" });
 /* prévisions rejouées après coup ou publiées le jour même : toujours dit */
-const origine = (B) => `Du ${jma(B.du)} au ${jma(B.au)}. ` + (!("direct" in B) ? "Prévisions publiées ici chaque matin." : B.direct ? `Prévisions publiées ici depuis le ${jma(B.direct)} ; avant, recalculées avec ce qui était connu chaque matin.` : "Prévisions rejouées après coup, avec ce qui était connu chaque matin ; pas encore de prévisions publiées en direct.");
+const origine = (B) => `Du ${jma(B.du)} au ${jma(B.au)}. ` + (!("direct" in B) ? "Prévisions publiées ici chaque matin." : B.direct ? `Prévisions publiées ici depuis le ${jma(B.direct)} ; avant, recalculées avec ce qui était connu chaque matin.` : "Prévisions rejouées après coup, avec ce qui était connu chaque matin ; celles publiées ici depuis le 1er janvier 2027 n'y sont pas encore comptées.");
 const FAUX = () => (EXEMPLE ? " (EXEMPLE, chiffres inventés)" : "");
 function ouvrirPrecision() {
   if (tab.vue !== "precision") basculer("precision"); const B = D.precision, H = B && B.h, l = H && H[0], tuile = (t, v, sous) => `<div><dt>${t}</dt><dd>${v}<span class="sous">${sous}</span></dd></div>`;
