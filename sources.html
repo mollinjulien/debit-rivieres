@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sources et services de données · Rivières de France</title>
+  <meta name="description" content="Sources et services de données du site des rivières de France.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 12c4.5-4 8.500-4 13 0s8.500 4 13 0M3 21c4.500-4 8.500-4 13 0s8.500 4 13 0' fill='none' stroke='%231f6fb5' stroke-width='3.600' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css?v=20">
+</head>
+<body>
+  <a class="aller" href="#contenu">Aller au contenu</a>
+  <div class="lisere" aria-hidden="true"><span></span><span></span><span></span></div>
+  <header class="haut">
+    <a class="marque" href="./" aria-label="Retour à la carte">
+      <svg class="marque-signe" viewBox="0 0 44 44" aria-hidden="true"><path d="M4 14c6-5.500 12-5.500 18 0s12 5.500 18 0M4 24c6-5.500 12-5.500 18 0s12 5.500 18 0M4 34c6-5.500 12-5.500 18 0s12 5.500 18 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+      <span class="marque-nom">Rivières de France</span>
+    </a>
+    <button type="button" id="theme" class="pastille" aria-pressed="false">
+      <svg class="ic-lune" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      <svg class="ic-soleil" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.500" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.900 4.900 7 7M17 17l2.100 2.100M4.900 19.100 7 17M17 7l2.100-2.100" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <span class="sr">Mode nuit</span>
+    </button>
+  </header>
+
+  <main id="contenu" class="api" tabindex="-1">
+    <section class="intro"><h1>Sources et services de données</h1></section>
+    <section class="panneau">
+      <p style="margin-top: 0">Cette liste réunit, par ordre alphabétique, les données utilisées dans ce projet (carte, prévisions, essais, contrôles) et des services consultés ou proches du sujet ; certains ne sont pas utilisés dans nos prévisions. Les données utilisées ont été modifiées par nos soins.</p>
+      <ul class="regles" style="overflow-wrap: anywhere">
+        <li><b>BasinATLAS</b> (Linke et al., 2019), HydroSHEDS, <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><b>BD Topage 2026</b> (Sandre, IGN), <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/" target="_blank" rel="noopener">Licence Ouverte 2.0</a></li>
+        <li><b>CAMELS-FR</b></li>
+        <li><b>CAMELSH</b></li>
+        <li><b>Caravan</b></li>
+        <li><b>DWD</b> (Allemagne)</li>
+        <li><b>dynamical.org</b>, <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><b>ECMWF</b>, <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener">CC BY 4.0</a>. <span lang="en">This service is based on data and products of the European Centre for Medium-Range Weather Forecasts (ECMWF), <a href="https://www.ecmwf.int" target="_blank" rel="noopener">www.ecmwf.int</a></span></li>
+        <li><b>EFAS et GloFAS</b> (Copernicus)</li>
+        <li><b>EUMETNET OPERA</b>, <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><b>geo.api.gouv.fr</b> (Insee, IGN), <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/" target="_blank" rel="noopener">Licence Ouverte 2.0</a></li>
+        <li><b>Google Flood Hub</b>, <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><b>Google PARDIG</b>. <span lang="en">© 2026 Google LLC's machine learning models used to create the experimental data made available at <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_gcp-public-data-weathernext_assets_PARDIG_1_NRT" target="_blank" rel="noopener">https://developers.google.com/earth-engine/datasets/catalog/projects_gcp-public-data-weathernext_assets_PARDIG_1_NRT</a> under <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener">CC BY 4.0</a> licence terms. This data is intended for experimental modelling only and is not intended, validated, or approved for real world use.</span></li>
+        <li><b>Google WeatherNext 3</b>. <span lang="en">© 2024-6 Google LLC, whose machine learning models were used to create the experimental data made available under the following licence terms <a href="https://storage.googleapis.com/weathernext-public/terms-of-use.pdf" target="_blank" rel="noopener">https://storage.googleapis.com/weathernext-public/terms-of-use.pdf</a>. This data is intended for experimental modelling only and is not intended, validated, or approved for real world use.</span></li>
+        <li><b>GRDC</b> (Global Runoff Data Centre)</li>
+        <li><b>Hub'Eau et archive nationale des débits</b> (eaufrance), <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/" target="_blank" rel="noopener">Licence Ouverte 2.0</a></li>
+        <li><b>HydroCH</b></li>
+        <li><b>LamaH-CE</b> (Klingler et al., 2021), <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><b>MET Norway</b></li>
+        <li><b>Météo-France</b>, <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/" target="_blank" rel="noopener">Licence Ouverte 2.0</a></li>
+        <li><b>MétéoSuisse</b></li>
+        <li><b>NASA GPM IMERG</b></li>
+        <li><b>Natural Earth</b> (domaine public)</li>
+        <li><b>NOAA</b> (GFS, GEFS)</li>
+        <li><b>Open-Meteo</b>, <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener">CC BY 4.0</a></li>
+        <li><b>Référentiel des obstacles à l'écoulement</b> (OFB, Sandre), <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/" target="_blank" rel="noopener">Licence Ouverte 2.0</a></li>
+        <li><b>Vigicrues</b></li>
+      </ul>
+      <p>Nos prévisions ne sont pas proposées aux personnes résidant dans les pays exclus par les conditions de Google (Japon, Corée du Sud, Indonésie, Cuba, Iran, Corée du Nord, Crimée et régions dites « DPR » et « LPR » d'Ukraine).</p>
+    </section>
+  </main>
+  <script>
+    const bouton = document.getElementById("theme");
+    function theme(n) { document.documentElement.dataset.theme = n; bouton.setAttribute("aria-pressed", n === "dark"); }
+    try { theme(localStorage.getItem("theme_rivieres") || "light"); } catch (e) { theme("light"); }
+    bouton.onclick = () => { const n = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; theme(n); try { localStorage.setItem("theme_rivieres", n); } catch (e) { /* sans effet */ } };
+  </script>
+</body>
+</html>
