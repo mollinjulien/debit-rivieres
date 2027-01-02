@@ -56,8 +56,8 @@ function faireCarte() {
   const z0 = carte.getZoom(), tactile = matchMedia("(pointer: coarse)").matches, glisse = () => { const z = carte.getZoom() > z0 + .1; $("france").hidden = !z && !choix.r; if (tactile) carte.dragging[z ? "enable" : "disable"](); };
   carte.createPane("villes").style.zIndex = 450; carte.getPane("villes").style.pointerEvents = "none";
   carte.on("zoomend", () => { glisse(); peindre(); }); carte.on("moveend", placer); glisse(); carte.on("tooltipopen", (e) => { etiquette = e.tooltip; });
-  [...S].sort((a, b2) => Math.abs(a.classe - 2) * (a.classe >= 0) - Math.abs(b2.classe - 2) * (b2.classe >= 0) || b2.moyen - a.moyen).forEach((s) => {
-    const m = L.circleMarker([s.lat, s.lon], { bubblingMouseEvents: false }); couche[s.code] = m; m.on("click", (e) => { const P = carte.mouseEventToContainerPoint(e.originalEvent), d = (x) => carte.latLngToContainerPoint([x.lat, x.lon]).distanceTo(P); location.hash = "s=" + S.filter((x) => couche[x.code].options.interactive).reduce((p, x) => (d(x) < d(p) ? x : p), s).code; }); m.on("mouseover", () => { surStation = true; }); m.on("mouseout", () => { surStation = false; });
+  [...S].sort((a, b2) => !!a.prev - !!b2.prev || Math.abs(a.classe - 2) * (a.classe >= 0) - Math.abs(b2.classe - 2) * (b2.classe >= 0) || b2.moyen - a.moyen).forEach((s) => {
+    const m = L.circleMarker([s.lat, s.lon], { bubblingMouseEvents: false }); couche[s.code] = m; m.on("click", (e) => { const P = carte.mouseEventToContainerPoint(e.originalEvent), d = (x) => carte.latLngToContainerPoint([x.lat, x.lon]).distanceTo(P) - (x.prev ? 4 : 0); location.hash = "s=" + S.filter((x) => couche[x.code].options.interactive).reduce((p, x) => (d(x) < d(p) ? x : p), s).code; }); m.on("mouseover", () => { surStation = true; }); m.on("mouseout", () => { surStation = false; });
     m.bindTooltip(() => `<b>${html(entier(s))}</b>${s.classe === -1 ? "pas de relevé récent" : `${debit(s.q)} m³/s${s.classe < 0 ? "" : `, ${CLASSES[s.classe]} pour la saison`}`}`, { direction: "top", offset: [0, -6] }); m.addTo(carte);
   });
   peindre(); tracer();
@@ -150,7 +150,7 @@ function placer() {
   villes.forEach((m, v) => { if (!V.has(v)) { m.remove(); villes.delete(v); } });
   V.forEach((dy, v) => { if (!villes.has(v)) villes.set(v, L.marker([v[2], v[1]], { pane: "villes", interactive: false, keyboard: false, icon: L.divIcon({ className: "ville" + (v[3] >= 100 ? " grande" : ""), html: `<span>${html(v[0])}</span>`, iconSize: [0, 0] }) }).addTo(carte)); villes.get(v).getElement().firstChild.style.top = dy + "px"; });
 }
-const devant = () => { S.forEach((s) => { if (couche[s.code].options.interactive) couche[s.code].bringToFront(); }); if (choix.s) couche[choix.s].bringToFront(); };
+const devant = () => { Object.values(couche).forEach((m) => { if (m.options.interactive) m.bringToFront(); }); if (choix.s) couche[choix.s].bringToFront(); };
 /* bassin versant : toute la zone dont l'eau finit dans la rivière choisie ou, si une station est choisie, passe par cette station */
 const styleBassin = () => ({ color: css("--eau"), weight: 1.5, opacity: .75, fillColor: css("--eau"), fillOpacity: .16, lineJoin: "round" });
 const cleBassin = (r, s) => (s ? "s/" + s.code : r ? r.code : null);
@@ -448,7 +448,7 @@ const leMur = (n) => {
 };
 const mur = ([n, nom, h, q]) => { const t = `${leMur(nom)} (${taille([0, 0, 0, h, q])})`; return n > 1 ? `Entre les deux, il y a ${n} barrages de 5 m ou plus, qui peuvent retenir l'eau ou la détourner. Le plus haut : ${t}.` : `Entre les deux, il y a ${t}, qui peut retenir l'eau ou la détourner.`; };
 function pourquoi(u, v, ouvert) {
-  if (!u || !v || NOTES[u.code] || NOTES[v.code] || u.classe === -1 || v.classe === -1 || !(v.q < .95 * u.q)) return "";
+  if (!u || !v || u.code.slice(0, 8) === v.code.slice(0, 8) || NOTES[u.code] || NOTES[v.code] || u.classe === -1 || v.classe === -1 || !(v.q < .95 * u.q)) return "";
   const cause = CAUSES[u.code + ">" + v.code], l = R[v.riviere].s, voisines = l[l.indexOf(v.i) - 1] === u.i, n = voisines ? v.sous : null, b = voisines && v.murs ? mur(v.murs) : "", souvent = n == null ? "" : ` Depuis ${D.annees[0]}, sur les jours mesurés aux deux stations, cela arrive ${n < 1 ? "moins d'un jour" : pluriel(n, "jour")} sur 100.`, h = Math.abs(Date.parse(u.t) - Date.parse(v.t)) / HEURE;
   const texte = cause ? cause + souvent : n >= 20 ? `C'est courant ici.${souvent} ${b || "En général, une partie de l'eau est prise entre les deux (centrale électrique, canal, arrosage), retenue par un barrage ou perdue dans le sol."}` : `Une hausse met des heures, parfois des jours, à descendre la rivière : elle est peut-être passée en amont sans être encore arrivée en aval. ${b || "Un barrage ou un canal peut aussi retenir de l'eau entre les deux."}${souvent}`;
   return `<details class="pourquoi"${ouvert ? " open" : ""}><summary>Pourquoi moins d'eau ${html(lieu(v))} qu'${html(lieu(u))} ?</summary><p>${html(v.ou)} est plus en aval, mais il y passe ${debit(v.q)} m³/s, contre ${debit(u.q)} ${html(lieu(u))}. ${texte}${h > 2 ? ` Les deux mesures n'ont pas été faites à la même heure : ${quand(Date.parse(v.t))} ${html(lieu(v))}, ${quand(Date.parse(u.t))} ${html(lieu(u))}.` : ""}</p></details>`;
