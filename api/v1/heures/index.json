@@ -1,1 +1,1 @@
-{"version":1,"unite":"m3/s","fuseau":"UTC","du":"2024-01-01","au":"2026-12-31","annees":[{"annee":2024,"fichier":"2024/{code}.json.gz"},{"annee":2025,"fichier":"2025/{code}.json.gz"},{"annee":2026,"fichier":"2026/{code}.json.gz"}]}
+{"version":1,"unite":"m3/s","fuseau":"UTC","du":"2024-01-01","au":"2027-01-01","annees":[{"annee":2024,"fichier":"2024/{code}.json.gz"},{"annee":2025,"fichier":"2025/{code}.json.gz"},{"annee":2026,"fichier":"2026/{code}.json.gz"},{"annee":2027,"fichier":"2027/{code}.json"}]}
